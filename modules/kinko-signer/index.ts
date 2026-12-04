@@ -84,6 +84,8 @@ export type NostrConnectInfo = {
   name: string | null;
   url: string | null;
   hasSecret: boolean;
+  /** The app was connected before (same client key or same name): reuse that account. */
+  previous: { account: string; policy: Policy; name: string } | null;
   permissions: { type: SignType; kind: number }[];
 };
 

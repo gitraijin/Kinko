@@ -25,13 +25,21 @@ export default function NostrConnect() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const show = (value: string, parsed: NostrConnectInfo) => {
+    setUri(value);
+    setInfo(parsed);
+    setGranted(new Set(parsed.permissions.map((_, i) => i)));
+    // Connected before (e.g. logged out on the website and in again): same account, same policy.
+    if (parsed.previous) {
+      setAccount(parsed.previous.account);
+      setPolicy(parsed.previous.policy);
+    }
+  };
+
   const check = async (value: string) => {
     setError(null);
     try {
-      const parsed = await signer().parseNostrConnect(value.trim());
-      setUri(value.trim());
-      setInfo(parsed);
-      setGranted(new Set(parsed.permissions.map((_, i) => i)));
+      show(value.trim(), await signer().parseNostrConnect(value.trim()));
     } catch {
       setError(t('nc.invalid'));
     }
@@ -42,11 +50,7 @@ export default function NostrConnect() {
     const value = params.uri.trim();
     signer()
       .parseNostrConnect(value)
-      .then((parsed) => {
-        setUri(value);
-        setInfo(parsed);
-        setGranted(new Set(parsed.permissions.map((_, i) => i)));
-      })
+      .then((parsed) => show(value, parsed))
       .catch(() => {
         setUri(value);
         setError(t('nc.invalid'));
@@ -55,7 +59,8 @@ export default function NostrConnect() {
 
   if (!accounts) return null;
   if (accounts.length === 0) return <Redirect href="/welcome" />;
-  const chosen = account ?? accounts[0]?.pubkey;
+  const chosen = (account && accounts.some((a) => a.pubkey === account) ? account : null) ?? accounts[0]?.pubkey;
+  const previousName = info?.previous ? accounts.find((a) => a.pubkey === info.previous?.account)?.name : undefined;
 
   if (info) {
     const name = info.name || (info.url ? info.url.replace(/^https?:\/\//, '') : 'NIP-46');
@@ -99,7 +104,7 @@ export default function NostrConnect() {
         }>
         <Header title={t('nc.title')} />
         <Title>{t('nc.wants', { app: name })}</Title>
-        <Dim>{t('sign.connectText')}</Dim>
+        <Dim>{previousName ? t('nc.again', { account: previousName }) : t('sign.connectText')}</Dim>
         <Dim>{t('nc.relays', { relays: info.relays.map((r) => r.replace(/^wss?:\/\//, '')).join(', ') })}</Dim>
         {accounts.length > 1 ? (
           <Card label={t('sign.account')}>

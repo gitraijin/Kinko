@@ -130,17 +130,38 @@ object Bunker : RelayPool.Listener {
     return ConnectInfo(client, relayList, q.getQueryParameter("secret"), q.getQueryParameter("name"), q.getQueryParameter("url"), perms)
   }
 
+  private fun displayName(info: ConnectInfo) =
+    info.name?.takeIf { it.isNotBlank() } ?: info.url?.let { Uri.parse(it).host } ?: "NIP-46"
+
+  /**
+   * The app's earlier NIP-46 connections: the same client key, or the same app
+   * name (websites make a new client key after every logout). Newest first.
+   */
+  fun previousFor(info: ConnectInfo): List<Store.App> {
+    val name = displayName(info)
+    val accounts = Vault.accounts().map { it.pubkey }.toSet()
+    return Store.apps()
+      .filter { it.key.startsWith("nip46:") && it.pubkey in accounts && (it.key == "nip46:${info.client}" || it.name == name) }
+      .sortedWith(compareByDescending<Store.App> { it.key == "nip46:${info.client}" }.thenByDescending { it.lastUsed })
+  }
+
   /** The user approved a nostrconnect:// link: connect the app and tell it. */
   fun pairNostrConnect(uri: String, account: String, policy: String, grants: List<Pair<String, Int>>): String {
     val info = parseNostrConnect(uri)
     val acc = Vault.account(account) ?: throw IllegalArgumentException("Unknown account")
-    val name = info.name?.takeIf { it.isNotBlank() } ?: info.url?.let { Uri.parse(it).host } ?: "NIP-46"
+    val name = displayName(info)
+    val key = "nip46:${info.client}"
+    // Same app, same account, old client key: carry rules and log over, drop the dead client.
+    val earlier = previousFor(info).filter { it.pubkey == account && it.key != key }
+    earlier.firstOrNull()?.takeIf { Store.app(Store.appId(key, account)) == null }?.let { Store.rekey(it.id, key) }
+    for (old in earlier) Store.app(old.id)?.let { Store.removeApp(it.id) }
     synchronized(this) {
-      clients.removeAll { it.client == info.client && it.pubkey == account }
+      val dead = earlier.map { it.key.removePrefix("nip46:") }.toSet()
+      clients.removeAll { it.pubkey == account && (it.client == info.client || it.client in dead) }
       clients.add(Client(info.client, account, info.relays, false))
       save()
     }
-    val appRecord = Store.connect("nip46:${info.client}", account, name, policy)
+    val appRecord = Store.connect(key, account, name, policy)
     for ((type, kind) in grants) Store.setPermission(appRecord.id, type, kind, true, 0)
     Store.log(appRecord.id, Signer.GET_PUBLIC_KEY, -1, "approved", "nostrconnect")
     ensureRunning()

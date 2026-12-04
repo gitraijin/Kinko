@@ -193,6 +193,7 @@ export const ru: Record<StringKey, string> = {
   'nc.invalid': 'Это не действительная ссылка nostrconnect://.',
   'nc.wants': '{app} хочет подключиться через NIP-46',
   'nc.relays': 'Релеи: {relays}',
+  'nc.again': 'Уже было подключено с «{account}». Kinko снова использует этот ключ и заменяет старое подключение.',
   'scan.title': 'Сканирование',
   'scan.noPermission': 'Kinko нужна камера, чтобы сканировать QR-коды.',
   'scan.allow': 'Разрешить камеру',

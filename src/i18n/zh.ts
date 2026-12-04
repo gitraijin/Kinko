@@ -194,6 +194,7 @@ export const zh: Record<StringKey, string> = {
   'nc.invalid': '这不是有效的 nostrconnect:// 链接。',
   'nc.wants': '{app} 请求通过 NIP-46 连接',
   'nc.relays': '中继：{relays}',
+  'nc.again': '之前已用「{account}」连接。Kinko 会再次使用此密钥并替换旧连接。',
   'scan.title': '扫描',
   'scan.noPermission': 'Kinko 需要相机来扫描二维码。',
   'scan.allow': '允许使用相机',

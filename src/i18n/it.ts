@@ -193,6 +193,7 @@ export const it: Record<StringKey, string> = {
   'nc.invalid': 'Non è un link nostrconnect:// valido.',
   'nc.wants': '{app} vuole collegarsi tramite NIP-46',
   'nc.relays': 'Relay: {relays}',
+  'nc.again': 'Già collegato con «{account}». Kinko usa di nuovo questa chiave e sostituisce il vecchio collegamento.',
   'scan.title': 'Scansiona',
   'scan.noPermission': 'Kinko ha bisogno della fotocamera per scansionare i codici QR.',
   'scan.allow': 'Consenti fotocamera',

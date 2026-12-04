@@ -87,6 +87,32 @@ object Store {
     saveApps()
   }
 
+  /**
+   * The same app came back under a new key (a website's NIP-46 login makes a
+   * new client key each time): move the connection, its rules and its log over
+   * instead of keeping a dead duplicate.
+   */
+  @Synchronized
+  fun rekey(oldId: String, newKey: String): App? {
+    val list = appList()
+    val i = list.indexOfFirst { it.id == oldId }
+    if (i < 0) return null
+    val old = list[i]
+    val newId = appId(newKey, old.pubkey)
+    if (newId == oldId) return old
+    list.removeAll { it.id == newId }
+    val moved = old.copy(id = newId, key = newKey)
+    list[list.indexOfFirst { it.id == oldId }] = moved
+    val perms = permissionList()
+    perms.removeAll { it.appId == newId }
+    perms.replaceAll { if (it.appId == oldId) it.copy(appId = newId) else it }
+    logList().replaceAll { if (it.appId == oldId) it.copy(appId = newId) else it }
+    saveApps()
+    savePermissions()
+    saveLog()
+    return moved
+  }
+
   /** Disconnecting forgets the app completely: rules and its log entries. */
   @Synchronized
   fun removeApp(id: String) {

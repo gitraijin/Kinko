@@ -243,7 +243,9 @@ class KinkoSignerModule : Module() {
       Bunker.init(ready())
       try {
         val info = Bunker.parseNostrConnect(uri)
+        val previous = Bunker.previousFor(info).firstOrNull()
         mapOf(
+          "previous" to previous?.let { mapOf("account" to it.pubkey, "policy" to it.policy, "name" to it.name) },
           "client" to info.client,
           "relays" to info.relays,
           "name" to info.name,

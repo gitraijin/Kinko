@@ -193,6 +193,7 @@ export const ja: Record<StringKey, string> = {
   'nc.invalid': '有効なnostrconnect://リンクではありません。',
   'nc.wants': '{app}がNIP-46で接続を求めています',
   'nc.relays': 'リレー：{relays}',
+  'nc.again': '以前「{account}」で接続済みです。Kinkoは同じ鍵を使い、古い接続を置き換えます。',
   'scan.title': 'スキャン',
   'scan.noPermission': 'QRコードをスキャンするにはカメラが必要です。',
   'scan.allow': 'カメラを許可',

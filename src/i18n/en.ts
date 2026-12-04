@@ -192,6 +192,7 @@ export const en = {
   'nc.invalid': 'This is not a valid nostrconnect:// link.',
   'nc.wants': '{app} wants to connect over NIP-46',
   'nc.relays': 'Relays: {relays}',
+  'nc.again': 'Connected before with “{account}”. Kinko uses this key again and replaces the old connection.',
   'scan.title': 'Scan',
   'scan.noPermission': 'Kinko needs the camera to scan QR codes.',
   'scan.allow': 'Allow camera',
