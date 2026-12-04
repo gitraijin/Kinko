@@ -1,6 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { BackHandler } from 'react-native';
 
 import { Button, Card, Chips, Dim, ErrorText, Header, Input, Screen, Segmented, Title, ToggleRow } from '@/components/ui';
 import { errorText, useLoad } from '@/lib/data';
@@ -12,6 +13,9 @@ import { type NostrConnectInfo, type Policy, signer } from '@signer';
 
 export default function NostrConnect() {
   const t = useT();
+  // Opened from a nostrconnect:// link (e.g. a website's "log in with a signer app").
+  const params = useLocalSearchParams<{ uri?: string; from?: string }>();
+  const fromLink = params.from === 'link';
   const { data: accounts } = useLoad(() => signer().getAccounts());
   const [uri, setUri] = useState('');
   const [info, setInfo] = useState<NostrConnectInfo | null>(null);
@@ -33,7 +37,24 @@ export default function NostrConnect() {
     }
   };
 
+  useEffect(() => {
+    if (!params.uri) return;
+    const value = params.uri.trim();
+    signer()
+      .parseNostrConnect(value)
+      .then((parsed) => {
+        setUri(value);
+        setInfo(parsed);
+        setGranted(new Set(parsed.permissions.map((_, i) => i)));
+      })
+      .catch(() => {
+        setUri(value);
+        setError(t('nc.invalid'));
+      });
+  }, [params.uri, t]);
+
   if (!accounts) return null;
+  if (accounts.length === 0) return <Redirect href="/welcome" />;
   const chosen = account ?? accounts[0]?.pubkey;
 
   if (info) {
@@ -45,6 +66,12 @@ export default function NostrConnect() {
       try {
         await ensureNotifications();
         const id = await signer().pairNostrConnect(uri, chosen, policy, info.permissions.filter((_, i) => granted.has(i)));
+        if (fromLink) {
+          // Back to the browser or app that opened the link; it is waiting for the answer.
+          router.replace('/');
+          BackHandler.exitApp();
+          return;
+        }
         router.replace({ pathname: '/app/[id]', params: { id } });
       } catch (e) {
         setError(errorText(e));
@@ -58,7 +85,16 @@ export default function NostrConnect() {
           <>
             <ErrorText>{error}</ErrorText>
             <Button label={t('sign.connect')} onPress={pair} loading={busy} disabled={!chosen} />
-            <Button label={t('sign.reject')} variant="danger" onPress={() => router.back()} />
+            <Button
+              label={t('sign.reject')}
+              variant="danger"
+              onPress={() => {
+                if (fromLink) {
+                  router.replace('/');
+                  BackHandler.exitApp();
+                } else router.back();
+              }}
+            />
           </>
         }>
         <Header title={t('nc.title')} />
