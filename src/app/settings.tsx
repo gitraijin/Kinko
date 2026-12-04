@@ -1,8 +1,8 @@
 import Constants from 'expo-constants';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, Chips, Dim, Header, Label, Screen, Segmented, ToggleRow } from '@/components/ui';
-import type { LanguageSetting } from '@/i18n';
+import { Card, Chips, Dim, Header, Label, Screen, ToggleRow } from '@/components/ui';
+import { LANGUAGE_NAMES, LANGUAGES, type LanguageSetting } from '@/i18n';
 import { authenticate, canAuthenticate } from '@/lib/auth';
 import { kindName } from '@/lib/format';
 import { usePreferences } from '@/lib/preferences';
@@ -69,11 +69,10 @@ export default function Settings() {
       </Card>
 
       <Card label={t('settings.language')}>
-        <Segmented<LanguageSetting>
+        <Chips<LanguageSetting>
           options={[
             { value: 'system', label: t('settings.languageSystem') },
-            { value: 'en', label: 'English' },
-            { value: 'de', label: 'Deutsch' },
+            ...LANGUAGES.map((l) => ({ value: l, label: LANGUAGE_NAMES[l] })),
           ]}
           value={prefs.language}
           onChange={(language) => prefs.update({ language })}
@@ -89,6 +88,15 @@ export default function Settings() {
           onChange={(v) => setLock('lockApprovals', v)}
         />
         {lockError ? <Dim style={{ color: colors.warning }}>{t('settings.noLock')}</Dim> : null}
+      </Card>
+
+      <Card label={t('settings.privacy')}>
+        <ToggleRow
+          title={t('settings.loadProfiles')}
+          subtitle={t('settings.loadProfilesText')}
+          value={prefs.loadProfiles}
+          onChange={(loadProfiles) => prefs.update({ loadProfiles })}
+        />
       </Card>
 
       <Card label={t('settings.basicKinds')}>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">バックグラウンドサービス</string>
+  <string name="kinko_channel_requests">署名リクエスト</string>
+  <string name="kinko_service_title">Kinkoはバックグラウンドで動作中</string>
+  <string name="kinko_relays_connected">%2$d件中%1$d件のリレーに接続</string>
+  <string name="kinko_kill_active">キルスイッチ オン：すべて拒否します</string>
+  <string name="kinko_action_reconnect">再接続</string>
+  <string name="kinko_action_kill_on">キルスイッチをオン</string>
+  <string name="kinko_action_kill_off">キルスイッチをオフ</string>
+  <string name="kinko_action_stop">サービスを停止</string>
+  <string name="kinko_request_title">%1$sのリクエスト：</string>
+  <string name="kinko_request_sign">署名（種類 %1$d）</string>
+  <string name="kinko_request_encrypt">メッセージを暗号化</string>
+  <string name="kinko_request_decrypt">メッセージを復号</string>
+  <string name="kinko_request_other">鍵を使用</string>
+  <string name="kinko_request_tap">タップして承認または拒否</string>
+  <string name="kinko_connected_title">%1$sが接続しました</string>
+  <string name="kinko_connected_text">bunker経由のNIP-46接続</string>
+</resources>

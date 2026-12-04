@@ -1,19 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
-import { Badge, Button, Card, ErrorText, Header, Row, Screen, Txt } from '@/components/ui';
+import { Avatar } from '@/components/Avatar';
+import { Badge, Button, Card, ErrorText, Header, Row, Screen } from '@/components/ui';
 import { errorText, useLoad } from '@/lib/data';
 import { shortKey } from '@/lib/format';
 import { useT } from '@/lib/preferences';
+import { useProfiles } from '@/lib/profiles';
 import { signer } from '@signer';
-import { fonts, makeStyles } from '@/theme';
 
 export default function Accounts() {
   const t = useT();
-  const s = useStyles();
   const { data: accounts } = useLoad(() => signer().getAccounts());
   const [error, setError] = useState<string | null>(null);
+  const profiles = useProfiles((accounts ?? []).map((a) => a.pubkey));
 
   const create = async () => {
     try {
@@ -38,9 +38,9 @@ export default function Accounts() {
         {(accounts ?? []).map((a, i) => (
           <Row
             key={a.pubkey}
-            left={<View style={s.avatar}><Txt style={s.avatarText}>{a.name.slice(0, 1).toUpperCase()}</Txt></View>}
+            left={<Avatar name={a.name} profile={profiles[a.pubkey]} size={40} filled={false} />}
             title={a.name}
-            subtitle={shortKey(a.npub, 14, 8)}
+            subtitle={[profiles[a.pubkey]?.name, shortKey(a.npub, 10, 6)].filter(Boolean).join(' · ')}
             right={i === 0 ? <Badge label={t('accounts.default')} /> : undefined}
             onPress={() => router.push({ pathname: '/account/[pubkey]', params: { pubkey: a.pubkey } })}
           />
@@ -50,9 +50,3 @@ export default function Accounts() {
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.raised, alignItems: 'center', justifyContent: 'center' },
-    avatarText: { color: c.primary, fontFamily: fonts.bold, fontSize: 18 },
-  }),
-);

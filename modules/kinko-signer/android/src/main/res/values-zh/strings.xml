@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">后台服务</string>
+  <string name="kinko_channel_requests">签名请求</string>
+  <string name="kinko_service_title">Kinko 正在后台运行</string>
+  <string name="kinko_relays_connected">已连接 %1$d/%2$d 个中继</string>
+  <string name="kinko_kill_active">紧急开关已开启：所有请求都会被拒绝</string>
+  <string name="kinko_action_reconnect">重新连接</string>
+  <string name="kinko_action_kill_on">开启紧急开关</string>
+  <string name="kinko_action_kill_off">关闭紧急开关</string>
+  <string name="kinko_action_stop">停止服务</string>
+  <string name="kinko_request_title">%1$s 请求</string>
+  <string name="kinko_request_sign">签名：类型 %1$d</string>
+  <string name="kinko_request_encrypt">加密一条消息</string>
+  <string name="kinko_request_decrypt">解密一条消息</string>
+  <string name="kinko_request_other">使用你的密钥</string>
+  <string name="kinko_request_tap">点按以批准或拒绝</string>
+  <string name="kinko_connected_title">%1$s 已连接</string>
+  <string name="kinko_connected_text">通过 bunker 的 NIP-46 连接</string>
+</resources>

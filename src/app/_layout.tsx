@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 
 import { LockGate } from '@/components/LockGate';
 import { PreferencesProvider, usePreferences } from '@/lib/preferences';
+import { ProfilesProvider } from '@/lib/profiles';
 import { ThemeProvider, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -14,7 +15,9 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <PreferencesProvider>
-        <App />
+        <ProfilesProvider>
+          <App />
+        </ProfilesProvider>
       </PreferencesProvider>
     </ThemeProvider>
   );

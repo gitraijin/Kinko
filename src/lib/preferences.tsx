@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { type Language, type LanguageSetting, systemLanguage, type Translate, translator } from '@/i18n';
+import { type Language, LANGUAGES, type LanguageSetting, systemLanguage, type Translate, translator } from '@/i18n';
 
 const KEY = 'kinko.prefs.v1';
 
@@ -11,9 +11,11 @@ export type Preferences = {
   lockApp: boolean;
   /** Device lock before an approval in the signing screen. */
   lockApprovals: boolean;
+  /** Load our accounts' Nostr profiles (name, picture) from relays. */
+  loadProfiles: boolean;
 };
 
-const DEFAULTS: Preferences = { language: 'system', lockApp: false, lockApprovals: false };
+const DEFAULTS: Preferences = { language: 'system', lockApp: false, lockApprovals: false, loadProfiles: true };
 
 type Value = Preferences & {
   loaded: boolean;
@@ -27,9 +29,10 @@ const Ctx = createContext<Value | null>(null);
 function sanitize(raw: unknown): Preferences {
   const v = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   return {
-    language: v.language === 'en' || v.language === 'de' ? v.language : 'system',
+    language: typeof v.language === 'string' && (LANGUAGES as readonly string[]).includes(v.language) ? (v.language as Language) : 'system',
     lockApp: v.lockApp === true,
     lockApprovals: v.lockApprovals === true,
+    loadProfiles: v.loadProfiles !== false,
   };
 }
 

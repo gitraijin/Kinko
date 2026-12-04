@@ -4,11 +4,13 @@ import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
+import { Avatar } from '@/components/Avatar';
 import { QrCode } from '@/components/QrCode';
 import { Badge, Button, Card, Dim, Header, Input, Label, Screen, Txt } from '@/components/ui';
 import { authenticate, canAuthenticate } from '@/lib/auth';
 import { useLoad } from '@/lib/data';
 import { useT } from '@/lib/preferences';
+import { useProfiles } from '@/lib/profiles';
 import { signer } from '@signer';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 
@@ -24,6 +26,7 @@ export default function AccountScreen() {
   const [edited, setName] = useState<string | null>(null);
   const [nsec, setNsec] = useState<string | null>(null);
   const [copied, setCopied] = useState<'npub' | 'nsec' | null>(null);
+  const profiles = useProfiles(pubkey ? [pubkey] : []);
 
   const index = data?.accounts.findIndex((a) => a.pubkey === pubkey) ?? -1;
   const account = index >= 0 ? data!.accounts[index] : undefined;
@@ -68,6 +71,18 @@ export default function AccountScreen() {
       {fresh ? (
         <Card style={{ backgroundColor: colors.primary + '22' }}>
           <Txt style={s.strong}>{t('account.newKey')}</Txt>
+        </Card>
+      ) : null}
+
+      {profiles[account.pubkey] ? (
+        <Card>
+          <View style={s.profile}>
+            <Avatar name={account.name} profile={profiles[account.pubkey]} size={64} />
+            <View style={s.flex}>
+              <Txt style={s.strong} numberOfLines={1}>{profiles[account.pubkey].name ?? account.name}</Txt>
+              {profiles[account.pubkey].nip05 ? <Dim numberOfLines={1}>{profiles[account.pubkey].nip05}</Dim> : null}
+            </View>
+          </View>
         </Card>
       ) : null}
 
@@ -135,6 +150,8 @@ const useStyles = makeStyles((c) =>
     qr: { alignItems: 'center', paddingVertical: space.sm },
     key: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 22, color: c.text },
     secret: { backgroundColor: c.raised, borderRadius: 16, padding: space.md, color: c.warning },
-    strong: { fontFamily: fonts.bold },
+    strong: { fontFamily: fonts.bold, fontSize: 17 },
+    profile: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    flex: { flex: 1 },
   }),
 );

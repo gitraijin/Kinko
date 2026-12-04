@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Servicio en segundo plano</string>
+  <string name="kinko_channel_requests">Solicitudes de firma</string>
+  <string name="kinko_service_title">Kinko funciona en segundo plano</string>
+  <string name="kinko_relays_connected">%1$d de %2$d relays conectados</string>
+  <string name="kinko_kill_active">Interruptor de emergencia activo: se rechaza todo</string>
+  <string name="kinko_action_reconnect">Reconectar</string>
+  <string name="kinko_action_kill_on">Activar interruptor de emergencia</string>
+  <string name="kinko_action_kill_off">Desactivar interruptor</string>
+  <string name="kinko_action_stop">Detener servicio</string>
+  <string name="kinko_request_title">%1$s quiere</string>
+  <string name="kinko_request_sign">firmar: tipo %1$d</string>
+  <string name="kinko_request_encrypt">cifrar un mensaje</string>
+  <string name="kinko_request_decrypt">descifrar un mensaje</string>
+  <string name="kinko_request_other">usar tu clave</string>
+  <string name="kinko_request_tap">Toca para aprobar o rechazar</string>
+  <string name="kinko_connected_title">%1$s conectada</string>
+  <string name="kinko_connected_text">Conexión NIP-46 por bunker</string>
+</resources>

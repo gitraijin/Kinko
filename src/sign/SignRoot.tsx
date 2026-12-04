@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PreferencesProvider, usePreferences } from '@/lib/preferences';
+import { ProfilesProvider } from '@/lib/profiles';
 import { ThemeProvider, useTheme } from '@/theme';
 
 import { SignScreen } from './SignScreen';
@@ -13,7 +14,9 @@ export default function SignRoot() {
     <SafeAreaProvider>
       <ThemeProvider>
         <PreferencesProvider>
-          <Ready />
+          <ProfilesProvider>
+            <Ready />
+          </ProfilesProvider>
         </PreferencesProvider>
       </ThemeProvider>
     </SafeAreaProvider>

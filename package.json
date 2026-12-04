@@ -1,6 +1,6 @@
 {
   "name": "kinko",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Nostr signer for Android (NIP-55) of the RaijinHub family",
   "license": "AGPL-3.0-only",
   "main": "index.ts",
