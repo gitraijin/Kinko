@@ -7,12 +7,13 @@ import { Button, Card, Chips, Dim, ErrorText, Header, Input, Screen, Segmented, 
 import { errorText, useLoad } from '@/lib/data';
 import { requestLabel } from '@/lib/format';
 import { ensureNotifications } from '@/lib/permissions';
-import { useT } from '@/lib/preferences';
+import { authenticate } from '@/lib/auth';
+import { usePreferences } from '@/lib/preferences';
 import { awaitScan } from '@/lib/scan';
 import { type NostrConnectInfo, type Policy, signer } from '@signer';
 
 export default function NostrConnect() {
-  const t = useT();
+  const { lockApprovals, t } = usePreferences();
   // Opened from a nostrconnect:// link (e.g. a website's "log in with a signer app").
   const params = useLocalSearchParams<{ uri?: string; from?: string }>();
   const fromLink = params.from === 'link';
@@ -66,8 +67,10 @@ export default function NostrConnect() {
     const name = info.name || (info.url ? info.url.replace(/^https?:\/\//, '') : 'NIP-46');
     const pair = async () => {
       if (!chosen) return;
-      setBusy(true);
       setError(null);
+      // "Approvals with fingerprint" also covers connecting an app.
+      if (lockApprovals && !(await authenticate(t('sign.unlock')))) return;
+      setBusy(true);
       try {
         await ensureNotifications();
         const id = await signer().pairNostrConnect(uri, chosen, policy, info.permissions.filter((_, i) => granted.has(i)));

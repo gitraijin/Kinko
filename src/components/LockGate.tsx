@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 
 import { authenticate } from '@/lib/auth';
@@ -14,32 +14,37 @@ export function LockGate({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   const s = useStyles();
   const [unlocked, setUnlocked] = useState(false);
+  const [active, setActive] = useState(AppState.currentState === 'active');
   const asking = useRef(false);
 
-  const unlock = async () => {
+  const unlock = useCallback(async () => {
     if (asking.current) return;
     asking.current = true;
     const ok = await authenticate(t('lock.prompt'));
     asking.current = false;
     if (ok) setUnlocked(true);
-  };
+  }, [t]);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
       // The fingerprint dialog itself sends the app to "background" on some phones.
-      if (state === 'background' && !asking.current) setUnlocked(false);
+      if (asking.current) return;
+      if (state === 'background') setUnlocked(false);
+      setActive(state === 'active');
     });
     return () => sub.remove();
   }, []);
 
+  // Ask only while the app is in front: asked in the background, Android shows
+  // no prompt and the lock screen just sits there.
   useEffect(() => {
-    if (!lockApp || unlocked || asking.current) return;
+    if (!lockApp || unlocked || !active || asking.current) return;
     asking.current = true;
     authenticate(t('lock.prompt')).then((ok) => {
       asking.current = false;
       if (ok) setUnlocked(true);
     });
-  }, [lockApp, unlocked, t]);
+  }, [lockApp, unlocked, active, t]);
 
   if (!lockApp || unlocked) return <>{children}</>;
   return (
