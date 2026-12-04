@@ -1,0 +1,208 @@
+package expo.modules.kinkosigner
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Connected apps, their permissions and the activity log. Like Amber, an app
+ * is connected per account: the same app can use two accounts with different
+ * rules. Small JSON files, written through on every change; all access is
+ * synchronized because the content provider runs on binder threads.
+ */
+object Store {
+  data class App(
+    val id: String,          // "<appKey>|<pubkey>"
+    val key: String,         // package name, or "web:<host>"
+    val pubkey: String,      // account this connection signs with
+    val name: String,
+    val policy: String,      // "basic" | "manual"
+    val createdAt: Long,
+    val lastUsed: Long,
+  )
+
+  /** kind = -1: any kind / not applicable. until = 0: forever. */
+  data class Permission(val appId: String, val type: String, val kind: Int, val allow: Boolean, val until: Long)
+
+  data class LogEntry(
+    val time: Long,
+    val appId: String,
+    val type: String,
+    val kind: Int,
+    /** "approved" | "rejected" | "auto" | "auto_rejected" | "error" */
+    val result: String,
+    val detail: String,
+  )
+
+  private const val LOG_LIMIT = 2000
+
+  private lateinit var dir: File
+  private var apps: MutableList<App>? = null
+  private var permissions: MutableList<Permission>? = null
+  private var log: MutableList<LogEntry>? = null
+
+  fun init(context: Context) {
+    if (!::dir.isInitialized) dir = File(context.applicationContext.filesDir, "kinko").apply { mkdirs() }
+  }
+
+  fun appId(key: String, pubkey: String) = "$key|$pubkey"
+
+  // ---------------------------------------------------------------- apps
+
+  @Synchronized fun apps(): List<App> = appList().toList()
+
+  @Synchronized fun app(id: String): App? = appList().firstOrNull { it.id == id }
+
+  @Synchronized fun appsFor(key: String): List<App> = appList().filter { it.key == key }
+
+  @Synchronized
+  fun connect(key: String, pubkey: String, name: String, policy: String): App {
+    val id = appId(key, pubkey)
+    val list = appList()
+    val now = System.currentTimeMillis()
+    val existing = list.indexOfFirst { it.id == id }
+    val app = if (existing >= 0) list[existing].copy(policy = policy, lastUsed = now)
+    else App(id, key, pubkey, name, policy, now, now)
+    if (existing >= 0) list[existing] = app else list.add(app)
+    saveApps()
+    return app
+  }
+
+  @Synchronized
+  fun updateApp(id: String, name: String? = null, policy: String? = null) {
+    val list = appList()
+    val i = list.indexOfFirst { it.id == id }
+    if (i < 0) return
+    list[i] = list[i].copy(name = name ?: list[i].name, policy = policy ?: list[i].policy)
+    saveApps()
+  }
+
+  @Synchronized
+  fun touch(id: String) {
+    val list = appList()
+    val i = list.indexOfFirst { it.id == id }
+    if (i < 0) return
+    list[i] = list[i].copy(lastUsed = System.currentTimeMillis())
+    saveApps()
+  }
+
+  @Synchronized
+  fun removeApp(id: String) {
+    appList().removeAll { it.id == id }
+    permissionList().removeAll { it.appId == id }
+    saveApps()
+    savePermissions()
+  }
+
+  @Synchronized
+  fun removeAccount(pubkey: String) {
+    val ids = appList().filter { it.pubkey == pubkey }.map { it.id }.toSet()
+    appList().removeAll { it.id in ids }
+    permissionList().removeAll { it.appId in ids }
+    logList().removeAll { it.appId in ids }
+    saveApps()
+    savePermissions()
+    saveLog()
+  }
+
+  // ---------------------------------------------------------------- permissions
+
+  @Synchronized fun permissions(appId: String): List<Permission> = permissionList().filter { it.appId == appId }
+
+  /** The rule for (type, kind), else for (type, any kind); expired rules are ignored. */
+  @Synchronized
+  fun permission(appId: String, type: String, kind: Int): Permission? {
+    val now = System.currentTimeMillis()
+    val live = permissionList().filter { it.appId == appId && it.type == type && (it.until == 0L || it.until > now) }
+    return live.firstOrNull { it.kind == kind && kind != -1 } ?: live.firstOrNull { it.kind == -1 }
+  }
+
+  @Synchronized
+  fun setPermission(appId: String, type: String, kind: Int, allow: Boolean, until: Long) {
+    val list = permissionList()
+    list.removeAll { it.appId == appId && it.type == type && it.kind == kind }
+    list.add(Permission(appId, type, kind, allow, until))
+    savePermissions()
+  }
+
+  @Synchronized
+  fun removePermission(appId: String, type: String, kind: Int) {
+    permissionList().removeAll { it.appId == appId && it.type == type && it.kind == kind }
+    savePermissions()
+  }
+
+  // ---------------------------------------------------------------- log
+
+  @Synchronized
+  fun log(appId: String, type: String, kind: Int, result: String, detail: String = "") {
+    val list = logList()
+    list.add(0, LogEntry(System.currentTimeMillis(), appId, type, kind, result, detail.take(200)))
+    while (list.size > LOG_LIMIT) list.removeAt(list.size - 1)
+    saveLog()
+  }
+
+  @Synchronized
+  fun logEntries(appId: String?, limit: Int): List<LogEntry> =
+    logList().asSequence().filter { appId == null || it.appId == appId }.take(limit).toList()
+
+  @Synchronized
+  fun clearLog(appId: String?) {
+    if (appId == null) logList().clear() else logList().removeAll { it.appId == appId }
+    saveLog()
+  }
+
+  // ---------------------------------------------------------------- persistence
+
+  private fun appList(): MutableList<App> = apps ?: read("apps.json").let { json ->
+    (0 until json.length()).map { i ->
+      val o = json.getJSONObject(i)
+      App(o.getString("id"), o.getString("key"), o.getString("pubkey"), o.getString("name"), o.getString("policy"), o.getLong("createdAt"), o.getLong("lastUsed"))
+    }.toMutableList().also { apps = it }
+  }
+
+  private fun permissionList(): MutableList<Permission> = permissions ?: read("permissions.json").let { json ->
+    (0 until json.length()).map { i ->
+      val o = json.getJSONObject(i)
+      Permission(o.getString("appId"), o.getString("type"), o.getInt("kind"), o.getBoolean("allow"), o.getLong("until"))
+    }.toMutableList().also { permissions = it }
+  }
+
+  private fun logList(): MutableList<LogEntry> = log ?: read("log.json").let { json ->
+    (0 until json.length()).map { i ->
+      val o = json.getJSONObject(i)
+      LogEntry(o.getLong("time"), o.getString("appId"), o.getString("type"), o.getInt("kind"), o.getString("result"), o.optString("detail"))
+    }.toMutableList().also { log = it }
+  }
+
+  private fun saveApps() = write("apps.json", JSONArray().apply {
+    appList().forEach {
+      put(JSONObject().put("id", it.id).put("key", it.key).put("pubkey", it.pubkey).put("name", it.name).put("policy", it.policy).put("createdAt", it.createdAt).put("lastUsed", it.lastUsed))
+    }
+  })
+
+  private fun savePermissions() = write("permissions.json", JSONArray().apply {
+    permissionList().forEach {
+      put(JSONObject().put("appId", it.appId).put("type", it.type).put("kind", it.kind).put("allow", it.allow).put("until", it.until))
+    }
+  })
+
+  private fun saveLog() = write("log.json", JSONArray().apply {
+    logList().forEach {
+      put(JSONObject().put("time", it.time).put("appId", it.appId).put("type", it.type).put("kind", it.kind).put("result", it.result).put("detail", it.detail))
+    }
+  })
+
+  private fun read(name: String): JSONArray {
+    val file = File(dir, name)
+    if (!file.exists()) return JSONArray()
+    return try { JSONArray(file.readText()) } catch (e: Exception) { JSONArray() }
+  }
+
+  /** Write to a temp file and rename, so a crash never leaves half a file. */
+  private fun write(name: String, json: JSONArray) {
+    val tmp = File(dir, "$name.tmp")
+    tmp.writeText(json.toString())
+    tmp.renameTo(File(dir, name))
+  }
+}

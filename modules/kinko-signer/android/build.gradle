@@ -1,0 +1,28 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.raijin'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.kinkosigner"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+  testOptions {
+    unitTests.returnDefaultValues = true
+  }
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+  // libsecp256k1 (BIP-340 Schnorr, ECDH) through JNI, the same library Amber uses.
+  implementation 'fr.acinq.secp256k1:secp256k1-kmp-jni-android:0.25.0'
+
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.json:json:20250517'
+  testImplementation 'fr.acinq.secp256k1:secp256k1-kmp-jni-jvm:0.25.0'
+}

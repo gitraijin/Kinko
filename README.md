@@ -1,0 +1,63 @@
+# Kinko
+
+Nostr signer for Android, part of the RaijinHub family. Kinko (金庫, "vault")
+keeps your Nostr secret keys on the phone and signs for your Nostr apps. It
+works like [Amber](https://github.com/greenart7c3/Amber), so every app with
+"log in with Amber" support works with Kinko too.
+
+- **NIP-55 intents** (`nostrsigner:`): get_public_key, sign_event, nip04/nip44
+  encrypt and decrypt, decrypt_zap_event; several requests are answered
+  together (`results`), web apps get their answer through `callbackUrl` or the clipboard
+- **NIP-55 content provider** (`content://com.raijin.kinko.SIGN_EVENT` etc.):
+  background signing for whatever the rules allow; `rejected` for refused
+  requests, nothing (null) when the user has to decide
+- **Amber's rules**: apps connect per account, with "basic actions" (silently
+  sign notes, reactions, reposts, DMs, zaps, logins …) or "ask every time";
+  remembered choices per request type and event kind, just this time,
+  1 hour, 24 hours or always
+- Several accounts, new key or nsec/hex import, nsec backup (screen lock,
+  screenshots blocked), npub QR code
+- Activity log per app and overall
+- Optional screen lock for the app and for every approval
+- Kumo style (Space Grotesk, soft filled cards and pills) with themes and accent colors
+- English and German
+
+## Security
+
+Secret keys never reach JavaScript (except an explicit nsec backup). They live
+in `modules/kinko-signer` (Kotlin): one AES-GCM blob whose key is in the
+Android Keystore. Signing uses libsecp256k1 (`fr.acinq.secp256k1`), NIP-44 is
+implemented and tested against nostr-tools vectors. The content provider
+identifies the calling app by Android's `getCallingPackage()`, never by what
+the app claims. Android backup is off (the Keystore key cannot be restored).
+
+## Tech stack
+
+- React Native + TypeScript with Expo (Expo Router), one shared React host
+  with two roots: the app (`main`) and the approval screen (`KinkoSign`,
+  started by `SignActivity`)
+- `modules/kinko-signer`: local Expo module (Android) with crypto, vault,
+  rules, log, `SignActivity` and `SignerProvider`
+- `plugins/withKinkoSigner.js` registers activity and provider in the manifest
+
+## Building
+
+```bash
+npm install
+npx expo prebuild --platform android
+cd android && ./gradlew :kinko-signer:testDebugUnitTest   # crypto tests
+./gradlew assembleRelease
+```
+
+Release builds are signed with the RaijinHub release key when
+`RAIJIN_RELEASE_*` is set in `~/.gradle/gradle.properties` (see
+`plugins/withReleaseSigning.js`).
+
+## Not yet
+
+- NIP-46 bunker (bunker:// and nostrconnect://, relays in a foreground service)
+- NIP-49 (ncryptsec) import/export, NIP-06 seed words
+
+## License
+
+AGPL-3.0-only

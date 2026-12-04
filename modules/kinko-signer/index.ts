@@ -1,0 +1,102 @@
+import { type EventSubscription, NativeModule, requireOptionalNativeModule } from 'expo';
+
+export type SignType =
+  | 'get_public_key'
+  | 'sign_event'
+  | 'nip04_encrypt'
+  | 'nip04_decrypt'
+  | 'nip44_encrypt'
+  | 'nip44_decrypt'
+  | 'decrypt_zap_event';
+
+export type Account = { pubkey: string; npub: string; name: string; createdAt: number };
+
+export type Policy = 'basic' | 'manual';
+
+export type ConnectedApp = {
+  id: string;
+  /** Package name, or "web:<host>". */
+  key: string;
+  pubkey: string;
+  name: string;
+  policy: Policy;
+  createdAt: number;
+  lastUsed: number;
+  web: boolean;
+};
+
+/** kind -1 = every kind / not applicable; until 0 = forever. */
+export type Permission = { type: SignType; kind: number; allow: boolean; until: number };
+
+export type LogResult = 'approved' | 'rejected' | 'auto' | 'auto_rejected' | 'error';
+export type LogEntry = { time: number; appId: string; type: SignType; kind: number; result: LogResult; detail: string };
+
+export type PendingRequest = {
+  id: string;
+  type: SignType;
+  kind: number;
+  content: string;
+  pubkey: string | null;
+  appKey: string;
+  appName: string;
+  web: boolean;
+  /** Account that will sign, or null (then the user picks one when connecting). */
+  account: string | null;
+  /** The client asked for an account that is not in Kinko. */
+  accountUnknown: boolean;
+  connected: boolean;
+  permissions: { type: SignType; kind: number }[];
+  receivedAt: number;
+};
+
+export type Remember = 'once' | 'always' | 'until';
+
+export type ApproveOptions = {
+  account?: string;
+  policy?: Policy;
+  remember?: Remember;
+  until?: number;
+  grants?: { type: SignType; kind: number }[];
+};
+
+type Events = { onPendingChanged: () => void };
+
+declare class KinkoSignerModule extends NativeModule<Events> {
+  getAccounts(): Promise<Account[]>;
+  createAccount(name: string): Promise<Account>;
+  importAccount(secret: string, name: string): Promise<Account>;
+  renameAccount(pubkey: string, name: string): Promise<void>;
+  makeDefaultAccount(pubkey: string): Promise<void>;
+  deleteAccount(pubkey: string): Promise<void>;
+  exportNsec(pubkey: string): Promise<string>;
+  isValidSecret(secret: string): boolean;
+  npub(pubkey: string): string;
+
+  getApps(): Promise<ConnectedApp[]>;
+  getApp(id: string): Promise<ConnectedApp | null>;
+  updateApp(id: string, name: string | null, policy: Policy | null): Promise<void>;
+  deleteApp(id: string): Promise<void>;
+  getPermissions(appId: string): Promise<Permission[]>;
+  setPermission(appId: string, type: SignType, kind: number, allow: boolean, until: number): Promise<void>;
+  deletePermission(appId: string, type: SignType, kind: number): Promise<void>;
+  getLog(appId: string | null, limit: number): Promise<LogEntry[]>;
+  clearLog(appId: string | null): Promise<void>;
+  basicKinds(): number[];
+  getAppInfo(pkg: string): Promise<{ label: string; icon: string } | null>;
+
+  getPending(): Promise<PendingRequest[]>;
+  approve(ids: string[], options: ApproveOptions): Promise<string[]>;
+  reject(ids: string[], options: { remember?: Remember; until?: number }): Promise<void>;
+}
+
+const native = requireOptionalNativeModule<KinkoSignerModule>('KinkoSigner');
+
+/** The native signer. Throws where it is missing (web, Expo Go). */
+export function signer(): KinkoSignerModule {
+  if (!native) throw new Error('Kinko needs its Android build (native signer missing).');
+  return native;
+}
+
+export function onPendingChanged(listener: () => void): EventSubscription | null {
+  return native?.addListener('onPendingChanged', listener) ?? null;
+}

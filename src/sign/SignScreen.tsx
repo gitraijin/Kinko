@@ -1,0 +1,379 @@
+import * as Linking from 'expo-linking';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+
+import { AppIcon } from '@/components/AppIcon';
+import { BrandMark } from '@/components/BrandMark';
+import { Badge, Button, Card, Chips, Dim, ErrorText, Label, Row, Screen, Segmented, Title, ToggleRow, Txt } from '@/components/ui';
+import { authenticate } from '@/lib/auth';
+import { errorText } from '@/lib/data';
+import { kindName, requestLabel, SENSITIVE_KINDS, shortKey } from '@/lib/format';
+import { usePreferences } from '@/lib/preferences';
+import { type Account, onPendingChanged, type PendingRequest, type Policy, type Remember, signer } from '@signer';
+import { fonts, makeStyles, space, useTheme } from '@/theme';
+
+type RememberChoice = 'once' | 'hour' | 'day' | 'always';
+
+function rememberOptions(choice: RememberChoice): { remember: Remember; until: number } {
+  if (choice === 'hour') return { remember: 'until', until: Date.now() + 3_600_000 };
+  if (choice === 'day') return { remember: 'until', until: Date.now() + 86_400_000 };
+  return { remember: choice === 'always' ? 'always' : 'once', until: 0 };
+}
+
+/**
+ * The approval screen of SignActivity. Shows what the app asks for; the
+ * native side answers the app and closes the screen once nothing is open.
+ */
+export function SignScreen() {
+  const [pending, setPending] = useState<PendingRequest[] | null>(null);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+
+  useEffect(() => {
+    const refresh = () =>
+      Promise.all([signer().getPending(), signer().getAccounts()])
+        .then(([p, a]) => {
+          setAccounts(a);
+          setPending(p);
+        })
+        .catch(() => setPending((p) => p ?? []));
+    refresh();
+    const sub = onPendingChanged(refresh);
+    return () => sub?.remove();
+  }, []);
+
+  if (pending === null || pending.length === 0) return <Waiting />;
+  if (accounts.length === 0) return <NoAccount requests={pending} />;
+  const first = pending[0];
+  if (first.type === 'get_public_key') return <Connect key={first.id} request={first} accounts={accounts} />;
+  const sameApp = pending.filter((r) => r.appKey === first.appKey && r.type !== 'get_public_key');
+  if (sameApp.length > 1) return <Batch requests={sameApp} accounts={accounts} />;
+  return <Single key={first.id} request={first} accounts={accounts} />;
+}
+
+function useGuard() {
+  const { lockApprovals, t } = usePreferences();
+  return useCallback(async () => !lockApprovals || (await authenticate(t('sign.unlock'))), [lockApprovals, t]);
+}
+
+function Waiting() {
+  const s = useStyles();
+  const { colors } = useTheme();
+  return (
+    <View style={s.center}>
+      <BrandMark size={72} color={colors.primary} />
+      <ActivityIndicator color={colors.primary} />
+    </View>
+  );
+}
+
+function AppHeader({ request, title }: { request: PendingRequest; title: string }) {
+  const s = useStyles();
+  const { t } = usePreferences();
+  return (
+    <View style={s.appHeader}>
+      <AppIcon appKey={request.appKey} name={request.appName} size={64} />
+      <Title style={s.appTitle}>{title}</Title>
+      {request.web ? <Badge label={t('sign.web')} /> : <Dim style={s.pkg}>{request.appKey}</Dim>}
+    </View>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function NoAccount({ requests }: { requests: PendingRequest[] }) {
+  const { t } = usePreferences();
+  const s = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Screen
+      scroll={false}
+      footer={
+        <>
+          <Button
+            label={t('sign.openKinko')}
+            onPress={async () => {
+              await signer().reject(requests.map((r) => r.id), {});
+              Linking.openURL('kinko://').catch(() => {});
+            }}
+          />
+          <Button label={t('sign.reject')} variant="danger" onPress={() => signer().reject(requests.map((r) => r.id), {})} />
+        </>
+      }>
+      <View style={s.center}>
+        <BrandMark size={96} color={colors.primary} />
+        <Title style={s.centerText}>{t('sign.noAccount')}</Title>
+        <Dim style={s.centerText}>{t('sign.noAccountText')}</Dim>
+      </View>
+    </Screen>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function Connect({ request, accounts }: { request: PendingRequest; accounts: Account[] }) {
+  const { t } = usePreferences();
+  const s = useStyles();
+  const guard = useGuard();
+  const [account, setAccount] = useState(request.account ?? accounts[0].pubkey);
+  const [policy, setPolicy] = useState<Policy>('basic');
+  const [granted, setGranted] = useState(() => new Set(request.permissions.map((_, i) => i)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const connect = async () => {
+    if (!(await guard())) return;
+    setBusy(true);
+    try {
+      const errors = await signer().approve([request.id], {
+        account,
+        policy,
+        grants: request.permissions.filter((_, i) => granted.has(i)),
+      });
+      if (errors.length) setError(errors.join('\n'));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen
+      footer={
+        <>
+          <ErrorText>{error}</ErrorText>
+          <Button label={t('sign.connect')} onPress={connect} loading={busy} />
+          <Button label={t('sign.reject')} variant="danger" onPress={() => signer().reject([request.id], {})} />
+        </>
+      }>
+      <AppHeader request={request} title={t('sign.connectTitle', { app: request.appName })} />
+      <Dim style={s.centerText}>{t('sign.connectText')}</Dim>
+      {request.web ? <Dim style={s.centerText}>{t('sign.webHint')}</Dim> : null}
+      {request.accountUnknown ? <ErrorText>{t('sign.unknownAccount')}</ErrorText> : null}
+
+      {accounts.length > 1 ? (
+        <Card label={t('sign.account')}>
+          <Chips options={accounts.map((a) => ({ value: a.pubkey, label: a.name }))} value={account} onChange={setAccount} />
+          <Dim>{shortKey(accounts.find((a) => a.pubkey === account)?.npub ?? '', 14, 8)}</Dim>
+        </Card>
+      ) : null}
+
+      <Card label={t('app.policy')}>
+        <Segmented<Policy>
+          options={[
+            { value: 'basic', label: t('policy.basic') },
+            { value: 'manual', label: t('policy.manual') },
+          ]}
+          value={policy}
+          onChange={setPolicy}
+        />
+        <Dim>{policy === 'basic' ? t('policy.basicText') : t('policy.manualText')}</Dim>
+      </Card>
+
+      {request.permissions.length > 0 ? (
+        <Card label={t('sign.permissionsAsked')}>
+          {request.permissions.map((p, i) => (
+            <ToggleRow
+              key={`${p.type}:${p.kind}`}
+              title={requestLabel(t, p.type, p.kind)}
+              value={granted.has(i)}
+              onChange={(on) =>
+                setGranted((g) => {
+                  const next = new Set(g);
+                  if (on) next.add(i);
+                  else next.delete(i);
+                  return next;
+                })
+              }
+            />
+          ))}
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function RememberPicker({ value, onChange }: { value: RememberChoice; onChange: (v: RememberChoice) => void }) {
+  const { t } = usePreferences();
+  return (
+    <Card label={t('sign.remember')}>
+      <Chips<RememberChoice>
+        options={[
+          { value: 'once', label: t('sign.rememberOnce') },
+          { value: 'hour', label: t('sign.rememberHour') },
+          { value: 'day', label: t('sign.rememberDay') },
+          { value: 'always', label: t('sign.rememberAlways') },
+        ]}
+        value={value}
+        onChange={onChange}
+      />
+    </Card>
+  );
+}
+
+function Single({ request, accounts }: { request: PendingRequest; accounts: Account[] }) {
+  const { t } = usePreferences();
+  const guard = useGuard();
+  const [remember, setRemember] = useState<RememberChoice>('once');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const account = accounts.find((a) => a.pubkey === request.account);
+
+  const approve = async () => {
+    if (!(await guard())) return;
+    setBusy(true);
+    try {
+      const errors = await signer().approve([request.id], rememberOptions(remember));
+      if (errors.length) setError(errors.join('\n'));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen
+      footer={
+        <>
+          <ErrorText>{error}</ErrorText>
+          <Button label={t('sign.approve')} onPress={approve} loading={busy} disabled={!account} />
+          <Button label={t('sign.reject')} variant="danger" onPress={() => signer().reject([request.id], rememberOptions(remember))} />
+        </>
+      }>
+      <AppHeader request={request} title={t('sign.wants', { app: request.appName })} />
+      {request.accountUnknown ? <ErrorText>{t('sign.unknownAccount')}</ErrorText> : null}
+      <RequestCard request={request} account={account} expanded />
+      <RememberPicker value={remember} onChange={setRemember} />
+    </Screen>
+  );
+}
+
+function Batch({ requests, accounts }: { requests: PendingRequest[]; accounts: Account[] }) {
+  const { t } = usePreferences();
+  const guard = useGuard();
+  const [remember, setRemember] = useState<RememberChoice>('once');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ids = requests.map((r) => r.id);
+
+  const run = async (fn: () => Promise<string[] | void>) => {
+    setBusy(true);
+    try {
+      const errors = await fn();
+      if (errors && errors.length) setError(errors.join('\n'));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const approve = async (which: string[]) => {
+    if (!(await guard())) return;
+    await run(() => signer().approve(which, rememberOptions(remember)));
+  };
+
+  return (
+    <Screen
+      footer={
+        <>
+          <ErrorText>{error}</ErrorText>
+          <Button label={t('sign.approveAll', { n: requests.length })} onPress={() => approve(ids)} loading={busy} />
+          <Button label={t('sign.rejectAll')} variant="danger" onPress={() => run(() => signer().reject(ids, rememberOptions(remember)))} />
+        </>
+      }>
+      <AppHeader request={requests[0]} title={t('sign.requests', { app: requests[0].appName, n: requests.length })} />
+      {requests.map((r) => (
+        <RequestCard
+          key={r.id}
+          request={r}
+          account={accounts.find((a) => a.pubkey === r.account)}
+          actions={
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <Button label={t('sign.reject')} variant="danger" style={{ flex: 1 }} onPress={() => run(() => signer().reject([r.id], rememberOptions(remember)))} />
+              <Button label={t('sign.approve')} variant="secondary" style={{ flex: 1 }} onPress={() => approve([r.id])} />
+            </View>
+          }
+        />
+      ))}
+      <RememberPicker value={remember} onChange={setRemember} />
+    </Screen>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function RequestCard({
+  request,
+  account,
+  expanded = false,
+  actions,
+}: {
+  request: PendingRequest;
+  account?: Account;
+  expanded?: boolean;
+  actions?: React.ReactNode;
+}) {
+  const { t } = usePreferences();
+  const s = useStyles();
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(expanded);
+
+  const event = useMemo(() => {
+    if (request.type !== 'sign_event') return null;
+    try {
+      return JSON.parse(request.content) as { kind: number; content?: string; tags?: string[][] };
+    } catch {
+      return null;
+    }
+  }, [request]);
+
+  const other = request.pubkey ? shortKey(signer().npub(request.pubkey), 12, 6) : null;
+  const plain = request.type === 'nip04_encrypt' || request.type === 'nip44_encrypt';
+  const encrypted = request.type === 'nip04_decrypt' || request.type === 'nip44_decrypt' || request.type === 'decrypt_zap_event';
+  const text = event ? (event.content ?? '') : plain ? request.content : '';
+  const long = text.length > 280;
+  const sensitive = event && SENSITIVE_KINDS.has(event.kind);
+
+  return (
+    <Card>
+      <Row
+        title={requestLabel(t, request.type, request.kind)}
+        subtitle={[account ? account.name : null, other ? t('sign.with', { key: other }) : null].filter(Boolean).join(' · ') || undefined}
+        right={event ? <Badge label={kindName(t, event.kind)} color={sensitive ? colors.warning : colors.primary} /> : undefined}
+      />
+      {sensitive ? <Txt style={{ color: colors.warning }}>{t('sign.dangerous')}</Txt> : null}
+      {text ? (
+        <View style={s.content}>
+          <Label>{t('sign.content')}</Label>
+          <Txt selectable numberOfLines={open ? undefined : 6}>
+            {open || !long ? text : `${text.slice(0, 280)}…`}
+          </Txt>
+          {long ? (
+            <Txt style={s.more} onPress={() => setOpen((o) => !o)}>
+              {open ? t('sign.showLess') : t('sign.showMore')}
+            </Txt>
+          ) : null}
+        </View>
+      ) : null}
+      {encrypted ? <Dim>{t('sign.encryptedContent')}</Dim> : null}
+      {event?.tags?.length ? <Dim>{t('sign.tags', { n: event.tags.length })}</Dim> : null}
+      {actions}
+    </Card>
+  );
+}
+
+const useStyles = makeStyles((c) =>
+  StyleSheet.create({
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.lg, backgroundColor: c.bg },
+    centerText: { textAlign: 'center' },
+    appHeader: { alignItems: 'center', gap: space.sm, paddingTop: space.lg },
+    appTitle: { textAlign: 'center', fontSize: 24, lineHeight: 30 },
+    pkg: { fontSize: 12 },
+    content: { backgroundColor: c.raised, borderRadius: 16, padding: space.md, gap: space.xs },
+    more: { color: c.primary, fontFamily: fonts.bold },
+  }),
+);

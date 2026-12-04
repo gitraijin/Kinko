@@ -1,0 +1,208 @@
+package expo.modules.kinkosigner
+
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/** One NIP-55 request, from an intent or the content provider. */
+data class SignRequest(
+  val id: String,
+  /** The client's own request id (NIP-55 "id" extra), echoed back. */
+  val clientId: String?,
+  val type: String,
+  val content: String,
+  /** The other party for encryption and decryption. */
+  val pubkey: String?,
+  /** Account the client asked for (hex), or null. */
+  val currentUser: String?,
+  /** Package name, or "web:<host>" for web apps without a calling package. */
+  val appKey: String,
+  val appName: String,
+  val callingPackage: String?,
+  /** get_public_key: the permissions the client asks for, NIP-55 JSON. */
+  val permissions: String?,
+  val returnType: String,
+  val compressionType: String,
+  val callbackUrl: String?,
+  val receivedAt: Long = System.currentTimeMillis(),
+) {
+  val kind: Int by lazy {
+    if (type != Signer.SIGN_EVENT) -1 else try { JSONObject(content).getInt("kind") } catch (e: Exception) { -1 }
+  }
+  val isWeb: Boolean get() = callingPackage == null
+}
+
+data class SignOutput(val result: String, val event: String? = null)
+
+enum class Decision { ALLOW, REJECT, ASK }
+
+/**
+ * Amber's logic: which requests run silently, which are refused and which
+ * need the user, and the actual signing / encryption.
+ */
+object Signer {
+  const val GET_PUBLIC_KEY = "get_public_key"
+  const val SIGN_EVENT = "sign_event"
+  const val NIP04_ENCRYPT = "nip04_encrypt"
+  const val NIP04_DECRYPT = "nip04_decrypt"
+  const val NIP44_ENCRYPT = "nip44_encrypt"
+  const val NIP44_DECRYPT = "nip44_decrypt"
+  const val DECRYPT_ZAP_EVENT = "decrypt_zap_event"
+
+  val TYPES = setOf(GET_PUBLIC_KEY, SIGN_EVENT, NIP04_ENCRYPT, NIP04_DECRYPT, NIP44_ENCRYPT, NIP44_DECRYPT, DECRYPT_ZAP_EVENT)
+
+  /** Content provider authority suffix → request type. */
+  val AUTHORITY_TYPES = mapOf(
+    "GET_PUBLIC_KEY" to GET_PUBLIC_KEY,
+    "SIGN_EVENT" to SIGN_EVENT,
+    "NIP04_ENCRYPT" to NIP04_ENCRYPT,
+    "NIP04_DECRYPT" to NIP04_DECRYPT,
+    "NIP44_ENCRYPT" to NIP44_ENCRYPT,
+    "NIP44_DECRYPT" to NIP44_DECRYPT,
+    "DECRYPT_ZAP_EVENT" to DECRYPT_ZAP_EVENT,
+  )
+
+  /**
+   * "Approve basic actions": event kinds an ordinary social client signs all
+   * the time (notes, reactions, reposts, comments, zap requests, DMs, relay
+   * and HTTP auth, Blossom uploads, app data, NIP-46). Everything that changes
+   * the profile, the follow list, relay lists or deletes stays manual.
+   */
+  val BASIC_KINDS = setOf(1, 4, 6, 7, 13, 16, 1111, 9734, 22242, 24133, 24242, 27235, 30078)
+
+  fun init(context: Context) {
+    Vault.init(context)
+    Store.init(context)
+  }
+
+  fun isBasic(type: String, kind: Int): Boolean = when (type) {
+    GET_PUBLIC_KEY, NIP04_ENCRYPT, NIP04_DECRYPT, NIP44_ENCRYPT, NIP44_DECRYPT, DECRYPT_ZAP_EVENT -> true
+    SIGN_EVENT -> kind in BASIC_KINDS
+    else -> false
+  }
+
+  // ---------------------------------------------------------------- parsing
+
+  fun fromIntent(context: Context, intent: Intent, callingPackage: String?): SignRequest {
+    val data = intent.data ?: throw IllegalArgumentException("No data")
+    require(data.scheme == "nostrsigner") { "Not a nostrsigner: intent" }
+    // Web apps (no calling package) put everything into the URI query.
+    val raw = intent.dataString!!.removePrefix("nostrsigner:")
+    val webQuery = if (callingPackage == null && raw.contains('?')) Uri.parse("nostrsigner://x?" + raw.substringAfter('?')) else null
+    val type = intent.getStringExtra("type") ?: webQuery?.getQueryParameter("type") ?: GET_PUBLIC_KEY
+    require(type in TYPES) { "Unknown type $type" }
+    // Apps put the content in as is (Uri.parse("nostrsigner:$json")); web apps encode it.
+    val content = if (callingPackage == null) Uri.decode(if (webQuery != null) raw.substringBefore('?') else raw) else raw
+    val callbackUrl = webQuery?.getQueryParameter("callbackUrl")
+    val appKey = callingPackage ?: callbackUrl?.let { "web:" + (Uri.parse(it).host ?: "unknown") } ?: "web:unknown"
+    return SignRequest(
+      id = UUID.randomUUID().toString(),
+      clientId = intent.getStringExtra("id"),
+      type = type,
+      content = content,
+      pubkey = (intent.getStringExtra("pubkey") ?: webQuery?.getQueryParameter("pubkey"))?.let(::normalizeKey),
+      currentUser = (intent.getStringExtra("current_user") ?: webQuery?.getQueryParameter("current_user"))?.let(::normalizeKey),
+      appKey = appKey,
+      appName = appName(context, appKey),
+      callingPackage = callingPackage,
+      permissions = intent.getStringExtra("permissions") ?: webQuery?.getQueryParameter("permissions"),
+      returnType = webQuery?.getQueryParameter("returnType") ?: "signature",
+      compressionType = webQuery?.getQueryParameter("compressionType") ?: "none",
+      callbackUrl = callbackUrl,
+    )
+  }
+
+  fun fromProvider(context: Context, type: String, callingPackage: String, projection: Array<out String>?): SignRequest? {
+    val content = projection?.getOrNull(0) ?: return null
+    return SignRequest(
+      id = UUID.randomUUID().toString(),
+      clientId = null,
+      type = type,
+      content = content,
+      pubkey = projection.getOrNull(1)?.takeIf { it.isNotBlank() }?.let(::normalizeKey),
+      currentUser = projection.getOrNull(2)?.takeIf { it.isNotBlank() }?.let(::normalizeKey),
+      appKey = callingPackage,
+      appName = appName(context, callingPackage),
+      callingPackage = callingPackage,
+      permissions = null,
+      returnType = "signature",
+      compressionType = "none",
+      callbackUrl = null,
+    )
+  }
+
+  private fun normalizeKey(value: String): String? = try { NostrCrypto.parsePublicKey(value) } catch (e: Exception) { null }
+
+  fun appName(context: Context, appKey: String): String {
+    if (appKey.startsWith("web:")) return appKey.removePrefix("web:")
+    return try {
+      val pm = context.packageManager
+      pm.getApplicationLabel(pm.getApplicationInfo(appKey, 0)).toString()
+    } catch (e: PackageManager.NameNotFoundException) {
+      appKey
+    }
+  }
+
+  /** get_public_key: [{type, kind?}] from the client's "permissions" JSON. */
+  fun requestedPermissions(json: String?): List<Pair<String, Int>> {
+    if (json.isNullOrBlank()) return emptyList()
+    return try {
+      val arr = JSONArray(json)
+      (0 until arr.length()).mapNotNull { i ->
+        val o = arr.getJSONObject(i)
+        val type = o.optString("type")
+        if (type !in TYPES || type == GET_PUBLIC_KEY) null else type to (if (o.has("kind")) o.optInt("kind", -1) else -1)
+      }.distinct()
+    } catch (e: Exception) {
+      emptyList()
+    }
+  }
+
+  // ---------------------------------------------------------------- decisions
+
+  /**
+   * The account a request signs with: the one the client named, else the one
+   * this app is connected with, else (only to connect) the default account.
+   */
+  fun account(req: SignRequest): Vault.Account? {
+    req.currentUser?.let { return Vault.account(it) }
+    val connected = Store.appsFor(req.appKey).firstOrNull()
+    if (connected != null) return Vault.account(connected.pubkey)
+    return if (req.type == GET_PUBLIC_KEY) Vault.accounts().firstOrNull() else null
+  }
+
+  fun decide(req: SignRequest): Decision {
+    val account = account(req) ?: return Decision.ASK
+    val app = Store.app(Store.appId(req.appKey, account.pubkey)) ?: return Decision.ASK
+    if (req.type == GET_PUBLIC_KEY) return Decision.ALLOW
+    Store.permission(app.id, req.type, req.kind)?.let { return if (it.allow) Decision.ALLOW else Decision.REJECT }
+    if (app.policy == "basic" && isBasic(req.type, req.kind)) return Decision.ALLOW
+    return Decision.ASK
+  }
+
+  // ---------------------------------------------------------------- execution
+
+  fun execute(req: SignRequest, account: Vault.Account): SignOutput {
+    val secret = account.secret
+    fun other() = requireNotNull(req.pubkey) { "Missing pubkey" }
+    return when (req.type) {
+      GET_PUBLIC_KEY -> SignOutput(account.pubkey)
+      SIGN_EVENT -> NostrCrypto.signEvent(req.content, secret).let { SignOutput(it.sig, it.json) }
+      NIP04_ENCRYPT -> SignOutput(NostrCrypto.nip04Encrypt(req.content, secret, other()))
+      NIP04_DECRYPT -> SignOutput(NostrCrypto.nip04Decrypt(req.content, secret, other()))
+      NIP44_ENCRYPT -> SignOutput(NostrCrypto.nip44Encrypt(req.content, secret, other()))
+      NIP44_DECRYPT -> SignOutput(NostrCrypto.nip44Decrypt(req.content, secret, other()))
+      DECRYPT_ZAP_EVENT -> SignOutput(NostrCrypto.decryptZapEvent(req.content, secret))
+      else -> throw IllegalArgumentException("Unknown type ${req.type}")
+    }
+  }
+
+  /** Short text for the log: the event kind or nothing. */
+  fun detail(req: SignRequest): String = if (req.type == SIGN_EVENT) {
+    try { JSONObject(req.content).optString("content").take(120) } catch (e: Exception) { "" }
+  } else ""
+}
