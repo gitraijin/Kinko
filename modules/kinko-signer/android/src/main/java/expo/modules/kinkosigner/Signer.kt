@@ -28,12 +28,14 @@ data class SignRequest(
   val returnType: String,
   val compressionType: String,
   val callbackUrl: String?,
+  /** Set for NIP-46 requests: the answer goes back over the relays. */
+  val bunker: BunkerMeta? = null,
   val receivedAt: Long = System.currentTimeMillis(),
 ) {
   val kind: Int by lazy {
     if (type != Signer.SIGN_EVENT) -1 else try { JSONObject(content).getInt("kind") } catch (e: Exception) { -1 }
   }
-  val isWeb: Boolean get() = callingPackage == null
+  val isWeb: Boolean get() = callingPackage == null && bunker == null
 }
 
 data class SignOutput(val result: String, val event: String? = null)
@@ -75,9 +77,23 @@ object Signer {
   val BASIC_KINDS = setOf(1, 4, 6, 7, 13, 16, 1111, 9734, 22242, 24133, 24242, 27235, 30078)
 
   fun init(context: Context) {
+    if (appContext == null) appContext = context.applicationContext
     Vault.init(context)
     Store.init(context)
   }
+
+  // Kill switch (like Amber's): every request is rejected while it is on.
+  @Volatile private var kill: Boolean? = null
+
+  fun killSwitch(context: Context): Boolean =
+    kill ?: context.getSharedPreferences("kinko.settings", Context.MODE_PRIVATE).getBoolean("killSwitch", false).also { kill = it }
+
+  fun setKillSwitch(context: Context, on: Boolean) {
+    kill = on
+    context.getSharedPreferences("kinko.settings", Context.MODE_PRIVATE).edit().putBoolean("killSwitch", on).apply()
+  }
+
+  private var appContext: Context? = null
 
   fun isBasic(type: String, kind: Int): Boolean = when (type) {
     GET_PUBLIC_KEY, NIP04_ENCRYPT, NIP04_DECRYPT, NIP44_ENCRYPT, NIP44_DECRYPT, DECRYPT_ZAP_EVENT -> true
@@ -139,6 +155,7 @@ object Signer {
 
   fun appName(context: Context, appKey: String): String {
     if (appKey.startsWith("web:")) return appKey.removePrefix("web:")
+    if (appKey.startsWith("nip46:")) return Store.appsFor(appKey).firstOrNull()?.name ?: "NIP-46"
     return try {
       val pm = context.packageManager
       pm.getApplicationLabel(pm.getApplicationInfo(appKey, 0)).toString()
@@ -176,6 +193,7 @@ object Signer {
   }
 
   fun decide(req: SignRequest): Decision {
+    if (appContext?.let(::killSwitch) == true) return Decision.REJECT
     val account = account(req) ?: return Decision.ASK
     val app = Store.app(Store.appId(req.appKey, account.pubkey)) ?: return Decision.ASK
     if (req.type == GET_PUBLIC_KEY) return Decision.ALLOW

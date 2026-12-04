@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
 import { BrandMark } from '@/components/BrandMark';
 import { Badge, Card, Dim, IconButton, Label, Row, Screen, Title, Txt } from '@/components/ui';
+import { useBunker } from '@/lib/bunker';
 import { useLoad } from '@/lib/data';
 import { ago, shortKey } from '@/lib/format';
 import { useT } from '@/lib/preferences';
@@ -14,6 +15,7 @@ export default function Home() {
   const t = useT();
   const s = useStyles();
   const { colors } = useTheme();
+  const { bunker } = useBunker();
   const { data } = useLoad(async () => {
     const [accounts, apps] = await Promise.all([signer().getAccounts(), signer().getApps()]);
     return { accounts, apps };
@@ -49,6 +51,21 @@ export default function Home() {
         />
       </Card>
 
+      <Card style={s.accountCard}>
+        <Row
+          title={t('bunker.title')}
+          subtitle={
+            bunker?.killSwitch
+              ? t('bunker.killActive')
+              : bunker?.enabled
+                ? t('bunker.relaysConnected', { n: bunker.status.filter((r) => r.connected).length, m: bunker.status.length })
+                : t('bunker.off')
+          }
+          left={<View style={[s.dot, { backgroundColor: bunker?.killSwitch ? colors.danger : bunker?.enabled ? colors.success : colors.textFaint }]} />}
+          onPress={() => router.push('/bunker')}
+        />
+      </Card>
+
       <Label style={s.section}>{t('home.apps')}</Label>
       {data.apps.length === 0 ? (
         <Card>
@@ -63,6 +80,7 @@ export default function Home() {
               left={<AppIcon appKey={app.key} name={app.name} />}
               title={app.name}
               subtitle={[
+                app.nip46 ? t('app.nip46') : null,
                 several ? names.get(app.pubkey) : null,
                 app.policy === 'basic' ? t('policy.basic') : t('policy.manual'),
                 t('home.lastUsed', { when: ago(t, app.lastUsed) }),
@@ -86,6 +104,7 @@ const useStyles = makeStyles((c) =>
     avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.primary, alignItems: 'center', justifyContent: 'center' },
     avatarText: { color: c.onPrimary, fontFamily: fonts.bold, fontSize: 20 },
     section: { marginTop: space.sm, marginLeft: space.sm },
+    dot: { width: 12, height: 12, borderRadius: 6, marginHorizontal: 16 },
     emptyTitle: { fontFamily: fonts.bold, fontSize: 17 },
   }),
 );

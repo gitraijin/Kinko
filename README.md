@@ -15,6 +15,13 @@ works like [Amber](https://github.com/greenart7c3/Amber), so every app with
   sign notes, reactions, reposts, DMs, zaps, logins …) or "ask every time";
   remembered choices per request type and event kind, just this time,
   1 hour, 24 hours or always
+- **NIP-46 bunker**: bunker:// links with a one-time secret (QR, copy) and
+  nostrconnect:// pairing (paste or scan); requests go through the same rules,
+  anything that needs you comes as a notification; a foreground service keeps
+  the relays and shows them like Amber does ("2 of 3 relays connected", per
+  relay latency, sent and errors) with reconnect, kill switch and stop; starts
+  again after a reboot
+- Kill switch: rejects every request at once
 - Several accounts, new key or nsec/hex import, nsec backup (screen lock,
   screenshots blocked), npub QR code
 - Activity log per app and overall
@@ -38,6 +45,7 @@ the app claims. Android backup is off (the Keystore key cannot be restored).
   started by `SignActivity`)
 - `modules/kinko-signer`: local Expo module (Android) with crypto, vault,
   rules, log, `SignActivity` and `SignerProvider`
+- `modules/kinko-scan`: QR scanner (CameraX + ZXing, no Google services)
 - `plugins/withKinkoSigner.js` registers activity and provider in the manifest
 
 ## Building
@@ -55,7 +63,6 @@ Release builds are signed with the RaijinHub release key when
 
 ## Not yet
 
-- NIP-46 bunker (bunker:// and nostrconnect://, relays in a foreground service)
 - NIP-49 (ncryptsec) import/export, NIP-06 seed words
 
 ## License

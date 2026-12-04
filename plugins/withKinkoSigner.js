@@ -19,6 +19,8 @@ module.exports = function withKinkoSigner(config) {
         'android:exported': 'true',
         'android:launchMode': 'singleTop',
         'android:excludeFromRecents': 'true',
+        // Own task when opened from a notification, so opening Kinko does not close it.
+        'android:taskAffinity': '',
         'android:theme': '@style/AppTheme',
         'android:windowSoftInputMode': 'adjustResize',
         'android:configChanges': 'keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize|density|fontScale',

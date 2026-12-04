@@ -11,6 +11,9 @@
       ],
       "@signer": [
         "./modules/kinko-signer/index.ts"
+      ],
+      "@scan": [
+        "./modules/kinko-scan/index.ts"
       ]
     }
   },

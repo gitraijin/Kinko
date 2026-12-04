@@ -12,6 +12,11 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
  * the rules already allow are answered before anything is shown.
  */
 class SignActivity : ReactActivity() {
+  companion object {
+    /** From the notification: show the queued NIP-46 requests. */
+    const val ACTION_PENDING = "expo.modules.kinkosigner.PENDING"
+  }
+
   override fun getMainComponentName(): String = "KinkoSign"
 
   override fun createReactActivityDelegate(): ReactActivityDelegate =
@@ -31,6 +36,10 @@ class SignActivity : ReactActivity() {
   }
 
   private fun receive(intent: Intent) {
+    if (intent.action == ACTION_PENDING) {
+      if (Session.pending().isEmpty()) finish()
+      return
+    }
     val req = try {
       Signer.fromIntent(this, intent, callingPackage ?: referrerPackage())
     } catch (e: Exception) {
@@ -51,7 +60,6 @@ class SignActivity : ReactActivity() {
 
   override fun invokeDefaultOnBackPressed() {
     Session.cancelAll(this)
-    if (!isFinishing) super.invokeDefaultOnBackPressed()
   }
 
   override fun onDestroy() {

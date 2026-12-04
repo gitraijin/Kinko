@@ -28,10 +28,12 @@ object Session {
   /** Set by the native module: tells JavaScript that the queue changed. */
   @Volatile var listener: (() -> Unit)? = null
 
+  // NIP-46 requests stay queued without a screen (they wait for the notification tap);
+  // intent requests belong to the screen that received them.
   @Synchronized
   fun attach(a: SignActivity) {
     if (activity?.get() !== a) {
-      pending.clear()
+      pending.removeAll { it.bunker == null }
       done.clear()
     }
     activity = WeakReference(a)
@@ -41,12 +43,33 @@ object Session {
   fun detach(a: SignActivity) {
     if (activity?.get() === a) {
       activity = null
-      pending.clear()
+      pending.removeAll { it.bunker == null }
       done.clear()
     }
   }
 
-  @Synchronized fun pending(): List<SignRequest> = pending.toList()
+  /** A NIP-46 request that needs the user. Old ones (the app gave up) are dropped. */
+  fun addBunker(req: SignRequest) {
+    pending()
+    synchronized(this) { pending.add(req) }
+    listener?.invoke()
+  }
+
+  /** NIP-46 apps stop waiting after a while; older requests are answered with "timeout". */
+  private const val BUNKER_EXPIRY = 3 * 60_000L
+
+  fun pending(): List<SignRequest> {
+    val expired: List<SignRequest>
+    val list: List<SignRequest>
+    synchronized(this) {
+      val cutoff = System.currentTimeMillis() - BUNKER_EXPIRY
+      expired = pending.filter { it.bunker != null && it.receivedAt < cutoff }
+      pending.removeAll(expired)
+      list = pending.toList()
+    }
+    expired.forEach { Bunker.answer(it, null, "timeout") }
+    return list
+  }
 
   /** A new request from the intent: answered at once if the rules allow, else queued. */
   fun accept(context: Context, req: SignRequest) {
@@ -105,9 +128,11 @@ object Session {
           if (req.type != Signer.GET_PUBLIC_KEY) rememberRule(app.id, req, true, remember, until)
           Store.touch(app.id)
           Store.log(app.id, req.type, req.kind, "approved", Signer.detail(req))
+          if (req.bunker != null) Bunker.answer(req, output, null)
           done.add(Done(req, output))
         } catch (e: Exception) {
           Store.log(app.id, req.type, req.kind, "error", e.message ?: "")
+          if (req.bunker != null) Bunker.answer(req, null, e.message ?: "error")
           errors.add(e.message ?: "Error")
           done.add(Done(req, null))
         }
@@ -129,6 +154,7 @@ object Session {
           if (req.type != Signer.GET_PUBLIC_KEY) rememberRule(app.id, req, false, remember, until)
           Store.log(app.id, req.type, req.kind, "rejected", Signer.detail(req))
         }
+        if (req.bunker != null) Bunker.answer(req, null, "rejected")
         done.add(Done(req, null))
       }
     }
@@ -138,7 +164,15 @@ object Session {
 
   /** Back button or the screen closed: everything still open counts as rejected. */
   fun cancelAll(context: Context) {
-    reject(context, pending().map { it.id }, "once", 0)
+    // NIP-46 requests stay: they can still be decided from the notification.
+    reject(context, pending().filter { it.bunker == null }.map { it.id }, "once", 0)
+    finishNow()
+  }
+
+  /** Closes the screen (nothing to show, or only NIP-46 requests left). */
+  fun finishNow() {
+    val a = synchronized(this) { activity?.get() } ?: return
+    a.runOnUiThread { if (!a.isFinishing) a.finish() }
   }
 
   private fun rememberRule(appId: String, req: SignRequest, allow: Boolean, remember: String, until: Long) {
@@ -167,7 +201,8 @@ object Session {
     val web = answers.filter { it.req.isWeb && it.output != null }
     for (d in web) deliverToWeb(a, d.req, d.output!!)
 
-    val apps = answers.filter { !it.req.isWeb }
+    // NIP-46 answers already went out over the relays.
+    val apps = answers.filter { !it.req.isWeb && it.req.bunker == null }
     if (apps.size == 1) {
       val d = apps[0]
       if (d.output == null) {

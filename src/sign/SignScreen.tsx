@@ -44,10 +44,11 @@ export function SignScreen() {
   if (pending === null || pending.length === 0) return <Waiting />;
   if (accounts.length === 0) return <NoAccount requests={pending} />;
   const first = pending[0];
-  if (first.type === 'get_public_key') return <Connect key={first.id} request={first} accounts={accounts} />;
+  if (first.type === 'get_public_key') return <Connect key={first.id} request={first} accounts={accounts} more={pending.length - 1} />;
   const sameApp = pending.filter((r) => r.appKey === first.appKey && r.type !== 'get_public_key');
-  if (sameApp.length > 1) return <Batch requests={sameApp} accounts={accounts} />;
-  return <Single key={first.id} request={first} accounts={accounts} />;
+  const more = pending.length - Math.max(1, sameApp.length);
+  if (sameApp.length > 1) return <Batch requests={sameApp} accounts={accounts} more={more} />;
+  return <Single key={first.id} request={first} accounts={accounts} more={more} />;
 }
 
 function useGuard() {
@@ -66,14 +67,21 @@ function Waiting() {
   );
 }
 
-function AppHeader({ request, title }: { request: PendingRequest; title: string }) {
+function AppHeader({ request, title, more = 0 }: { request: PendingRequest; title: string; more?: number }) {
   const s = useStyles();
   const { t } = usePreferences();
   return (
     <View style={s.appHeader}>
       <AppIcon appKey={request.appKey} name={request.appName} size={64} />
       <Title style={s.appTitle}>{title}</Title>
-      {request.web ? <Badge label={t('sign.web')} /> : <Dim style={s.pkg}>{request.appKey}</Dim>}
+      {request.web ? (
+        <Badge label={t('sign.web')} />
+      ) : request.bunker ? (
+        <Badge label={t('app.nip46')} />
+      ) : (
+        <Dim style={s.pkg}>{request.appKey}</Dim>
+      )}
+      {more > 0 ? <Dim style={s.pkg}>{t('sign.more', { n: more })}</Dim> : null}
     </View>
   );
 }
@@ -110,7 +118,7 @@ function NoAccount({ requests }: { requests: PendingRequest[] }) {
 
 /* ------------------------------------------------------------------ */
 
-function Connect({ request, accounts }: { request: PendingRequest; accounts: Account[] }) {
+function Connect({ request, accounts, more }: { request: PendingRequest; accounts: Account[]; more: number }) {
   const { t } = usePreferences();
   const s = useStyles();
   const guard = useGuard();
@@ -146,7 +154,7 @@ function Connect({ request, accounts }: { request: PendingRequest; accounts: Acc
           <Button label={t('sign.reject')} variant="danger" onPress={() => signer().reject([request.id], {})} />
         </>
       }>
-      <AppHeader request={request} title={t('sign.connectTitle', { app: request.appName })} />
+      <AppHeader request={request} title={t('sign.connectTitle', { app: request.appName })} more={more} />
       <Dim style={s.centerText}>{t('sign.connectText')}</Dim>
       {request.web ? <Dim style={s.centerText}>{t('sign.webHint')}</Dim> : null}
       {request.accountUnknown ? <ErrorText>{t('sign.unknownAccount')}</ErrorText> : null}
@@ -213,7 +221,7 @@ function RememberPicker({ value, onChange }: { value: RememberChoice; onChange: 
   );
 }
 
-function Single({ request, accounts }: { request: PendingRequest; accounts: Account[] }) {
+function Single({ request, accounts, more }: { request: PendingRequest; accounts: Account[]; more: number }) {
   const { t } = usePreferences();
   const guard = useGuard();
   const [remember, setRemember] = useState<RememberChoice>('once');
@@ -243,7 +251,7 @@ function Single({ request, accounts }: { request: PendingRequest; accounts: Acco
           <Button label={t('sign.reject')} variant="danger" onPress={() => signer().reject([request.id], rememberOptions(remember))} />
         </>
       }>
-      <AppHeader request={request} title={t('sign.wants', { app: request.appName })} />
+      <AppHeader request={request} title={t('sign.wants', { app: request.appName })} more={more} />
       {request.accountUnknown ? <ErrorText>{t('sign.unknownAccount')}</ErrorText> : null}
       <RequestCard request={request} account={account} expanded />
       <RememberPicker value={remember} onChange={setRemember} />
@@ -251,7 +259,7 @@ function Single({ request, accounts }: { request: PendingRequest; accounts: Acco
   );
 }
 
-function Batch({ requests, accounts }: { requests: PendingRequest[]; accounts: Account[] }) {
+function Batch({ requests, accounts, more }: { requests: PendingRequest[]; accounts: Account[]; more: number }) {
   const { t } = usePreferences();
   const guard = useGuard();
   const [remember, setRemember] = useState<RememberChoice>('once');
@@ -285,7 +293,7 @@ function Batch({ requests, accounts }: { requests: PendingRequest[]; accounts: A
           <Button label={t('sign.rejectAll')} variant="danger" onPress={() => run(() => signer().reject(ids, rememberOptions(remember)))} />
         </>
       }>
-      <AppHeader request={requests[0]} title={t('sign.requests', { app: requests[0].appName, n: requests.length })} />
+      <AppHeader request={requests[0]} title={t('sign.requests', { app: requests[0].appName, n: requests.length })} more={more} />
       {requests.map((r) => (
         <RequestCard
           key={r.id}

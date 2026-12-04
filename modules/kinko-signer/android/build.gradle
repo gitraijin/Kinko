@@ -26,3 +26,8 @@ dependencies {
   testImplementation 'org.json:json:20250517'
   testImplementation 'fr.acinq.secp256k1:secp256k1-kmp-jni-jvm:0.25.0'
 }
+
+// WebSockets for NIP-46 relays; the same OkHttp React Native ships.
+dependencies {
+  implementation 'com.squareup.okhttp3:okhttp:4.9.2'
+}

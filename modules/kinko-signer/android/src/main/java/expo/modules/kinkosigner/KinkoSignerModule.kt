@@ -32,6 +32,8 @@ class KinkoSignerModule : Module() {
     "createdAt" to a.createdAt.toDouble(),
     "lastUsed" to a.lastUsed.toDouble(),
     "web" to a.key.startsWith("web:"),
+    "nip46" to a.key.startsWith("nip46:"),
+    "relays" to (Bunker.clientFor(a.key, a.pubkey)?.relays ?: emptyList<String>()),
   )
 
   private fun request(r: SignRequest): Map<String, Any?> {
@@ -45,6 +47,7 @@ class KinkoSignerModule : Module() {
       "appKey" to r.appKey,
       "appName" to r.appName,
       "web" to r.isWeb,
+      "bunker" to (r.bunker != null),
       "account" to account?.pubkey,
       "accountUnknown" to (r.currentUser != null && account == null),
       "connected" to (account != null && Store.app(Store.appId(r.appKey, account.pubkey)) != null),
@@ -57,13 +60,20 @@ class KinkoSignerModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("KinkoSigner")
-    Events("onPendingChanged")
+    Events("onPendingChanged", "onBunkerChanged")
 
     OnCreate {
       Session.listener = { sendEvent("onPendingChanged", mapOf<String, Any>()) }
+      Bunker.statusListener = { sendEvent("onBunkerChanged", mapOf<String, Any>()) }
+      // The bunker comes back with the app if it was on.
+      appContext.reactContext?.let { ctx ->
+        Bunker.init(ctx)
+        if (Bunker.isEnabled() && Bunker.hasWork() && !Bunker.running) BunkerService.start(ctx)
+      }
     }
     OnDestroy {
       Session.listener = null
+      Bunker.statusListener = null
     }
 
     // ---------------------------------------------------------- accounts
@@ -95,6 +105,8 @@ class KinkoSignerModule : Module() {
 
     AsyncFunction("deleteAccount") { pubkey: String ->
       ready()
+      Bunker.init(context)
+      Bunker.removeAccount(pubkey)
       Store.removeAccount(pubkey)
       Vault.remove(pubkey)
     }
@@ -131,6 +143,7 @@ class KinkoSignerModule : Module() {
 
     AsyncFunction("deleteApp") { id: String ->
       ready()
+      Store.app(id)?.let { if (it.key.startsWith("nip46:")) { Bunker.init(context); Bunker.removeClient(it.key, it.pubkey) } }
       Store.removeApp(id)
     }
 
@@ -180,6 +193,103 @@ class KinkoSignerModule : Module() {
       } catch (e: Exception) {
         null
       }
+    }
+
+    // ---------------------------------------------------------- NIP-46 bunker
+
+    AsyncFunction("getBunker") {
+      val ctx = ready()
+      Bunker.init(ctx)
+      mapOf(
+        "enabled" to Bunker.isEnabled(),
+        "running" to Bunker.running,
+        "killSwitch" to Signer.killSwitch(ctx),
+        "relays" to Bunker.relays(),
+        "defaultRelays" to Bunker.DEFAULT_RELAYS,
+        "status" to Bunker.stats().map {
+          mapOf("url" to it.url, "connected" to it.connected, "latency" to it.latency.toDouble(), "sent" to it.sent, "errors" to it.errors)
+        },
+        "invites" to Bunker.invites().map {
+          mapOf("secret" to it.secret, "pubkey" to it.pubkey, "name" to it.name, "createdAt" to it.createdAt.toDouble(), "uri" to Bunker.inviteUri(it))
+        },
+      )
+    }
+
+    AsyncFunction("setBunkerEnabled") { on: Boolean ->
+      val ctx = ready()
+      Bunker.init(ctx)
+      Bunker.setEnabled(on)
+      if (on) BunkerService.start(ctx) else BunkerService.stop(ctx)
+    }
+
+    AsyncFunction("setBunkerRelays") { relays: List<String> ->
+      Bunker.init(ready())
+      Bunker.setRelays(relays)
+    }
+
+    AsyncFunction("createBunker") { account: String, name: String, policy: String ->
+      Bunker.init(ready())
+      val uri = Bunker.createInvite(account, name, policy)
+      Bunker.ensureRunning()
+      uri
+    }
+
+    AsyncFunction("deleteBunkerInvite") { secret: String ->
+      Bunker.init(ready())
+      Bunker.deleteInvite(secret)
+    }
+
+    AsyncFunction("parseNostrConnect") { uri: String ->
+      Bunker.init(ready())
+      try {
+        val info = Bunker.parseNostrConnect(uri)
+        mapOf(
+          "client" to info.client,
+          "relays" to info.relays,
+          "name" to info.name,
+          "url" to info.url,
+          "hasSecret" to (info.secret != null),
+          "permissions" to info.perms.map { mapOf("type" to it.first, "kind" to it.second) },
+        )
+      } catch (e: Exception) {
+        fail(e)
+      }
+    }
+
+    AsyncFunction("pairNostrConnect") { uri: String, account: String, policy: String, grants: List<Map<String, Any?>> ->
+      Bunker.init(ready())
+      try {
+        Bunker.pairNostrConnect(uri, account, policy, grants.mapNotNull {
+          val type = it["type"] as? String ?: return@mapNotNull null
+          type to ((it["kind"] as? Number)?.toInt() ?: -1)
+        })
+      } catch (e: Exception) {
+        fail(e)
+      }
+    }
+
+    AsyncFunction("setKillSwitch") { on: Boolean ->
+      val ctx = ready()
+      Signer.setKillSwitch(ctx, on)
+      Bunker.onChange()
+    }
+
+    AsyncFunction("reconnectBunker") {
+      Bunker.init(ready())
+      Bunker.reconnect()
+    }
+
+    Function("isIgnoringBatteryOptimizations") {
+      val pm = context.getSystemService(android.os.PowerManager::class.java)
+      pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    Function("requestIgnoreBatteryOptimizations") {
+      @android.annotation.SuppressLint("BatteryLife")
+      val intent = android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+        .setData(android.net.Uri.parse("package:${context.packageName}"))
+        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+      try { context.startActivity(intent) } catch (e: Exception) { }
     }
 
     // ---------------------------------------------------------- approval queue

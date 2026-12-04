@@ -1,0 +1,126 @@
+import * as Clipboard from 'expo-clipboard';
+import { router } from 'expo-router';
+import { useState } from 'react';
+
+import { Button, Card, Chips, Dim, ErrorText, Header, Input, Screen, Segmented, Title, ToggleRow } from '@/components/ui';
+import { errorText, useLoad } from '@/lib/data';
+import { requestLabel } from '@/lib/format';
+import { ensureNotifications } from '@/lib/permissions';
+import { useT } from '@/lib/preferences';
+import { awaitScan } from '@/lib/scan';
+import { type NostrConnectInfo, type Policy, signer } from '@signer';
+
+export default function NostrConnect() {
+  const t = useT();
+  const { data: accounts } = useLoad(() => signer().getAccounts());
+  const [uri, setUri] = useState('');
+  const [info, setInfo] = useState<NostrConnectInfo | null>(null);
+  const [account, setAccount] = useState<string | null>(null);
+  const [policy, setPolicy] = useState<Policy>('basic');
+  const [granted, setGranted] = useState<Set<number>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const check = async (value: string) => {
+    setError(null);
+    try {
+      const parsed = await signer().parseNostrConnect(value.trim());
+      setUri(value.trim());
+      setInfo(parsed);
+      setGranted(new Set(parsed.permissions.map((_, i) => i)));
+    } catch {
+      setError(t('nc.invalid'));
+    }
+  };
+
+  if (!accounts) return null;
+  const chosen = account ?? accounts[0]?.pubkey;
+
+  if (info) {
+    const name = info.name || (info.url ? info.url.replace(/^https?:\/\//, '') : 'NIP-46');
+    const pair = async () => {
+      if (!chosen) return;
+      setBusy(true);
+      setError(null);
+      try {
+        await ensureNotifications();
+        const id = await signer().pairNostrConnect(uri, chosen, policy, info.permissions.filter((_, i) => granted.has(i)));
+        router.replace({ pathname: '/app/[id]', params: { id } });
+      } catch (e) {
+        setError(errorText(e));
+      } finally {
+        setBusy(false);
+      }
+    };
+    return (
+      <Screen
+        footer={
+          <>
+            <ErrorText>{error}</ErrorText>
+            <Button label={t('sign.connect')} onPress={pair} loading={busy} disabled={!chosen} />
+            <Button label={t('sign.reject')} variant="danger" onPress={() => router.back()} />
+          </>
+        }>
+        <Header title={t('nc.title')} />
+        <Title>{t('nc.wants', { app: name })}</Title>
+        <Dim>{t('sign.connectText')}</Dim>
+        <Dim>{t('nc.relays', { relays: info.relays.map((r) => r.replace(/^wss?:\/\//, '')).join(', ') })}</Dim>
+        {accounts.length > 1 ? (
+          <Card label={t('sign.account')}>
+            <Chips options={accounts.map((a) => ({ value: a.pubkey, label: a.name }))} value={chosen ?? ''} onChange={setAccount} />
+          </Card>
+        ) : null}
+        <Card label={t('app.policy')}>
+          <Segmented<Policy>
+            options={[
+              { value: 'basic', label: t('policy.basic') },
+              { value: 'manual', label: t('policy.manual') },
+            ]}
+            value={policy}
+            onChange={setPolicy}
+          />
+          <Dim>{policy === 'basic' ? t('policy.basicText') : t('policy.manualText')}</Dim>
+        </Card>
+        {info.permissions.length > 0 ? (
+          <Card label={t('sign.permissionsAsked')}>
+            {info.permissions.map((p, i) => (
+              <ToggleRow
+                key={`${p.type}:${p.kind}`}
+                title={requestLabel(t, p.type, p.kind)}
+                value={granted.has(i)}
+                onChange={(on) =>
+                  setGranted((g) => {
+                    const next = new Set(g);
+                    if (on) next.add(i);
+                    else next.delete(i);
+                    return next;
+                  })
+                }
+              />
+            ))}
+          </Card>
+        ) : null}
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen footer={<Button label={t('nc.check')} onPress={() => check(uri)} disabled={!uri.trim()} />}>
+      <Header title={t('nc.title')} />
+      <Dim>{t('bunker.nostrconnectText')}</Dim>
+      <Card>
+        <Input value={uri} onChangeText={setUri} placeholder={t('nc.placeholder')} multiline />
+        <Button label={t('common.paste')} variant="ghost" onPress={async () => setUri((await Clipboard.getStringAsync()).trim())} />
+        <Button
+          label={t('nc.scan')}
+          variant="secondary"
+          onPress={() => {
+            awaitScan((data) => check(data));
+            router.push('/scan');
+          }}
+        />
+        <ErrorText>{error}</ErrorText>
+      </Card>
+    </Screen>
+  );
+}

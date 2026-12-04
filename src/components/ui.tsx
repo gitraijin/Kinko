@@ -342,7 +342,7 @@ const useStyles = makeStyles((c) =>
     label: { fontFamily: fonts.bold, fontSize: 12, letterSpacing: 1.2, textTransform: 'uppercase', color: c.textDim },
     error: { fontFamily: fonts.medium, fontSize: 14, color: c.danger },
 
-    badge: { borderRadius: shape.pill, paddingHorizontal: 10, paddingVertical: 3, alignSelf: 'flex-start' },
+    badge: { borderRadius: shape.pill, paddingHorizontal: 10, paddingVertical: 3 },
     badgeText: { fontFamily: fonts.bold, fontSize: 12 },
 
     button: { borderRadius: shape.pill, paddingVertical: 12, paddingHorizontal: space.md, alignItems: 'center', justifyContent: 'center', minHeight: 52 },

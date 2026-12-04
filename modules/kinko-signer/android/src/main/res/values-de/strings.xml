@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Hintergrunddienst</string>
+  <string name="kinko_channel_requests">Signier-Anfragen</string>
+  <string name="kinko_service_title">Kinko läuft im Hintergrund</string>
+  <string name="kinko_relays_connected">%1$d von %2$d Relays verbunden</string>
+  <string name="kinko_kill_active">Kill-Switch an: jede Anfrage wird abgelehnt</string>
+  <string name="kinko_action_reconnect">Erneut verbinden</string>
+  <string name="kinko_action_kill_on">Kill-Switch aktivieren</string>
+  <string name="kinko_action_kill_off">Kill-Switch aus</string>
+  <string name="kinko_action_stop">Dienst stoppen</string>
+  <string name="kinko_request_title">%1$s möchte</string>
+  <string name="kinko_request_sign">signieren: Art %1$d</string>
+  <string name="kinko_request_encrypt">eine Nachricht verschlüsseln</string>
+  <string name="kinko_request_decrypt">eine Nachricht entschlüsseln</string>
+  <string name="kinko_request_other">deinen Schlüssel benutzen</string>
+  <string name="kinko_request_tap">Tippen zum Freigeben oder Ablehnen</string>
+  <string name="kinko_connected_title">%1$s verbunden</string>
+  <string name="kinko_connected_text">NIP-46-Verbindung über Bunker</string>
+</resources>

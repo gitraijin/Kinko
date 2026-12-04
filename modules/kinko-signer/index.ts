@@ -23,6 +23,9 @@ export type ConnectedApp = {
   createdAt: number;
   lastUsed: number;
   web: boolean;
+  /** Connected over NIP-46 (bunker). */
+  nip46: boolean;
+  relays: string[];
 };
 
 /** kind -1 = every kind / not applicable; until 0 = forever. */
@@ -40,6 +43,8 @@ export type PendingRequest = {
   appKey: string;
   appName: string;
   web: boolean;
+  /** A NIP-46 request (the answer goes back over relays). */
+  bunker: boolean;
   /** Account that will sign, or null (then the user picks one when connecting). */
   account: string | null;
   /** The client asked for an account that is not in Kinko. */
@@ -59,7 +64,30 @@ export type ApproveOptions = {
   grants?: { type: SignType; kind: number }[];
 };
 
-type Events = { onPendingChanged: () => void };
+export type RelayStatus = { url: string; connected: boolean; latency: number; sent: number; errors: number };
+
+export type BunkerInvite = { secret: string; pubkey: string; name: string; createdAt: number; uri: string };
+
+export type BunkerState = {
+  enabled: boolean;
+  running: boolean;
+  killSwitch: boolean;
+  relays: string[];
+  defaultRelays: string[];
+  status: RelayStatus[];
+  invites: BunkerInvite[];
+};
+
+export type NostrConnectInfo = {
+  client: string;
+  relays: string[];
+  name: string | null;
+  url: string | null;
+  hasSecret: boolean;
+  permissions: { type: SignType; kind: number }[];
+};
+
+type Events = { onPendingChanged: () => void; onBunkerChanged: () => void };
 
 declare class KinkoSignerModule extends NativeModule<Events> {
   getAccounts(): Promise<Account[]>;
@@ -84,6 +112,18 @@ declare class KinkoSignerModule extends NativeModule<Events> {
   basicKinds(): number[];
   getAppInfo(pkg: string): Promise<{ label: string; icon: string } | null>;
 
+  getBunker(): Promise<BunkerState>;
+  setBunkerEnabled(on: boolean): Promise<void>;
+  setBunkerRelays(relays: string[]): Promise<void>;
+  createBunker(account: string, name: string, policy: Policy): Promise<string>;
+  deleteBunkerInvite(secret: string): Promise<void>;
+  parseNostrConnect(uri: string): Promise<NostrConnectInfo>;
+  pairNostrConnect(uri: string, account: string, policy: Policy, grants: { type: SignType; kind: number }[]): Promise<string>;
+  setKillSwitch(on: boolean): Promise<void>;
+  reconnectBunker(): Promise<void>;
+  isIgnoringBatteryOptimizations(): boolean;
+  requestIgnoreBatteryOptimizations(): void;
+
   getPending(): Promise<PendingRequest[]>;
   approve(ids: string[], options: ApproveOptions): Promise<string[]>;
   reject(ids: string[], options: { remember?: Remember; until?: number }): Promise<void>;
@@ -99,4 +139,8 @@ export function signer(): KinkoSignerModule {
 
 export function onPendingChanged(listener: () => void): EventSubscription | null {
   return native?.addListener('onPendingChanged', listener) ?? null;
+}
+
+export function onBunkerChanged(listener: () => void): EventSubscription | null {
+  return native?.addListener('onBunkerChanged', listener) ?? null;
 }

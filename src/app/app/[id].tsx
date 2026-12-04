@@ -53,8 +53,11 @@ export default function AppScreen() {
         <Row
           left={<AppIcon appKey={app.key} name={app.name} size={52} />}
           title={app.name}
-          subtitle={app.web ? app.key.replace('web:', '') : app.key}
+          subtitle={app.web ? app.key.replace('web:', '') : app.nip46 ? `NIP-46 · ${shortKey(app.key.replace('nip46:', ''), 8, 6)}` : app.key}
         />
+        {app.nip46 && app.relays.length ? (
+          <Row title={t('app.relays')} subtitle={app.relays.map((r) => r.replace(/^wss?:\/\//, '')).join(', ')} />
+        ) : null}
         <Row
           title={t('app.account')}
           subtitle={account ? `${account.name} · ${shortKey(account.npub, 12, 6)}` : shortKey(app.pubkey)}
