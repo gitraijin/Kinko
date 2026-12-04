@@ -48,6 +48,11 @@ the app claims. Android backup is off (the Keystore key cannot be restored).
 - `modules/kinko-scan`: QR scanner (CameraX + ZXing, no Google services)
 - `plugins/withKinkoSigner.js` registers activity and provider in the manifest
 
+## Download
+
+- Website (APK, signed checksums): https://raijinhub.com/kinko/
+- Zapstore: https://zapstore.dev/apps/com.raijin.kinko
+
 ## Building
 
 ```bash

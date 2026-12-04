@@ -87,12 +87,15 @@ object Store {
     saveApps()
   }
 
+  /** Disconnecting forgets the app completely: rules and its log entries. */
   @Synchronized
   fun removeApp(id: String) {
     appList().removeAll { it.id == id }
     permissionList().removeAll { it.appId == id }
+    logList().removeAll { it.appId == id }
     saveApps()
     savePermissions()
+    saveLog()
   }
 
   @Synchronized
@@ -169,10 +172,12 @@ object Store {
   }
 
   private fun logList(): MutableList<LogEntry> = log ?: read("log.json").let { json ->
+    // Entries of apps that are gone (disconnected before 0.3.1 kept them) are dropped.
+    val known = appList().map { it.id }.toSet()
     (0 until json.length()).map { i ->
       val o = json.getJSONObject(i)
       LogEntry(o.getLong("time"), o.getString("appId"), o.getString("type"), o.getInt("kind"), o.getString("result"), o.optString("detail"))
-    }.toMutableList().also { log = it }
+    }.filter { it.appId in known }.toMutableList().also { log = it }
   }
 
   private fun saveApps() = write("apps.json", JSONArray().apply {

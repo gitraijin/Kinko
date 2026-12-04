@@ -1,0 +1,33 @@
+# Zapstore listing for Kinko (published with zsp, https://zapstore.dev)
+# Before each release: copy the signed arm64 release APK to dist/zapstore/kinko.apk
+repository: https://github.com/gitraijin/Kinko
+release_source: ./dist/zapstore/kinko.apk
+metadata_sources: []
+
+name: Kinko
+summary: A Nostr signer that works like Amber. Your keys stay in the vault, apps ask and you decide.
+description: |
+  Kinko (金庫, "the vault") keeps your Nostr secret keys on your phone and signs for your apps.
+
+  - Works like **Amber**: NIP-55 intents and content provider, so every app with "log in with Amber" works with Kinko
+  - **Bunker (NIP-46)** for desktop and web apps: bunker:// links with a one-time secret, nostrconnect:// pairing by link, paste or QR scan
+  - A quiet notification shows your relays (latency, sent answers, errors) with reconnect, kill switch and stop
+  - Rules per app: sign basic actions silently or ask every time; remember a choice for an hour, a day or forever
+  - Kill switch: reject every request at once
+  - Several accounts, Nostr profile pictures, nsec backup behind your screen lock, activity log
+  - Keys live only in native code, encrypted with a key from the Android Keystore. No servers, no tracking
+  - Nine languages: English, German, Spanish, French, Italian, Portuguese, Japanese, Chinese, Russian
+
+  Kinko is beta software. Keep a backup of your nsec.
+license: AGPL-3.0-only
+website: https://raijinhub.com/kinko/
+tags: [nostr, signer, nip55, nip46, bunker, amber, keys]
+icon: ./assets/images/icon.png
+images:
+  - ./assets/zapstore/01-home.png
+  - ./assets/zapstore/02-connect.png
+  - ./assets/zapstore/03-approve.png
+  - ./assets/zapstore/04-bunker.png
+  - ./assets/zapstore/06-bunker-settings.png
+  - ./assets/zapstore/05-activity.png
+supported_nips: ["04", "44", "46", "55", "57"]
