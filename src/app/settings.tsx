@@ -81,8 +81,18 @@ export default function Settings() {
     setBackupError(null);
     setBackupNote(null);
     try {
+      if (await signer().saveAppBackup()) setBackupNote(t('backup.saved'));
+    } catch (e) {
+      setBackupError(String((e as Error).message ?? e));
+    }
+  };
+
+  const shareBackup = async () => {
+    setBackupError(null);
+    setBackupNote(null);
+    try {
       const uri = await signer().writeAppBackup();
-      await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: t('backup.save') });
+      await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: t('backup.share') });
     } catch (e) {
       setBackupError(String((e as Error).message ?? e));
     }
@@ -215,8 +225,9 @@ export default function Settings() {
         <Dim>{t('backup.text')}</Dim>
         <View style={s.row}>
           <Button label={t('backup.save')} variant="secondary" onPress={saveBackup} style={s.flex} />
-          <Button label={t('backup.restore')} variant="secondary" onPress={restoreBackup} style={s.flex} />
+          <Button label={t('backup.share')} variant="secondary" onPress={shareBackup} style={s.flex} />
         </View>
+        <Button label={t('backup.restore')} variant="secondary" onPress={restoreBackup} />
         {backupNote ? <Dim style={{ color: colors.success }}>{backupNote}</Dim> : null}
         {backupError ? <ErrorText>{backupError}</ErrorText> : null}
       </Card>

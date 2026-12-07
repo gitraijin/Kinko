@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.util.Base64
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -11,6 +12,11 @@ import java.io.ByteArrayOutputStream
 
 /** JavaScript side of Kinko: accounts, apps, rules, log and the approval queue. */
 class KinkoSignerModule : Module() {
+  companion object {
+    private const val SAVE_BACKUP = 0x4b6b
+  }
+
+
   private val context: Context
     get() = appContext.reactContext ?: throw CodedException("ERR_NO_CONTEXT", "React context unavailable", null)
 
@@ -54,6 +60,23 @@ class KinkoSignerModule : Module() {
       "permissions" to Signer.requestedPermissions(r.permissions).map { mapOf("type" to it.first, "kind" to it.second) },
       "receivedAt" to r.receivedAt.toDouble(),
     )
+  }
+
+  private var pendingSave: Pair<Promise, String>? = null
+
+  private fun backupName(): String {
+    val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+    return "kinko-apps-$day.json"
+  }
+
+  private fun backupJson(ctx: Context): String {
+    Bunker.init(ctx)
+    return org.json.JSONObject()
+      .put("kinko", 1)
+      .put("exportedAt", System.currentTimeMillis())
+      .put("store", Store.backup())
+      .put("bunker", Bunker.backup())
+      .toString(2)
   }
 
   private fun fail(e: Exception): Nothing = throw CodedException("ERR_KINKO", e.message ?: e.toString(), e)
@@ -301,18 +324,46 @@ class KinkoSignerModule : Module() {
     /** Writes the app backup (connected apps, rules, NIP-46 apps; no keys) and returns its file:// URI. */
     AsyncFunction("writeAppBackup") {
       val ctx = ready()
-      Bunker.init(ctx)
-      val json = org.json.JSONObject()
-        .put("kinko", 1)
-        .put("exportedAt", System.currentTimeMillis())
-        .put("store", Store.backup())
-        .put("bunker", Bunker.backup())
       val dir = java.io.File(ctx.cacheDir, "backup").apply { mkdirs() }
       dir.listFiles()?.forEach { it.delete() }
-      val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
-      val file = java.io.File(dir, "kinko-apps-$day.json")
-      file.writeText(json.toString(2))
+      val file = java.io.File(dir, backupName())
+      file.writeText(backupJson(ctx))
       android.net.Uri.fromFile(file).toString()
+    }
+
+    /** Opens the system "save as" dialog; resolves true when written, false when cancelled. */
+    AsyncFunction("saveAppBackup") { promise: Promise ->
+      val ctx = ready()
+      val activity = appContext.currentActivity ?: throw CodedException("ERR_NO_ACTIVITY", "No activity", null)
+      pendingSave?.first?.resolve(false)
+      pendingSave = promise to backupJson(ctx)
+      val intent = android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+        .addCategory(android.content.Intent.CATEGORY_OPENABLE)
+        .setType("application/json")
+        .putExtra(android.content.Intent.EXTRA_TITLE, backupName())
+      try {
+        activity.startActivityForResult(intent, SAVE_BACKUP)
+      } catch (e: Exception) {
+        pendingSave = null
+        fail(e)
+      }
+    }
+
+    OnActivityResult { _, payload ->
+      if (payload.requestCode != SAVE_BACKUP) return@OnActivityResult
+      val (promise, json) = pendingSave ?: return@OnActivityResult
+      pendingSave = null
+      val uri = payload.data?.data
+      if (payload.resultCode != android.app.Activity.RESULT_OK || uri == null) {
+        promise.resolve(false)
+        return@OnActivityResult
+      }
+      try {
+        context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+        promise.resolve(true)
+      } catch (e: Exception) {
+        promise.reject(CodedException("ERR_BACKUP_WRITE", e.message ?: e.toString(), e))
+      }
     }
 
     /** Reads a backup (file:// or content:// URI) and puts the apps back. Returns how many. */

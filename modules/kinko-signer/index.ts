@@ -133,6 +133,8 @@ declare class KinkoSignerModule extends NativeModule<Events> {
   isNcryptsec(text: string): boolean;
 
   writeAppBackup(): Promise<string>;
+  /** System "save as" dialog; false when the user cancelled. */
+  saveAppBackup(): Promise<boolean>;
   restoreAppBackup(uri: string): Promise<number>;
 
   getTor(): boolean;
