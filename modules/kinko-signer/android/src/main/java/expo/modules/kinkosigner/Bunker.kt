@@ -24,7 +24,7 @@ object Bunker : RelayPool.Listener {
   data class Invite(val secret: String, val pubkey: String, val name: String, val policy: String, val createdAt: Long)
   data class Client(val client: String, val pubkey: String, val relays: List<String>, val nip04: Boolean)
 
-  val DEFAULT_RELAYS = listOf("wss://relay.raijinhub.com", "wss://relay.nsec.app", "wss://relay.primal.net")
+  val DEFAULT_RELAYS = listOf("wss://relay.raijinhub.com", "wss://relay.primal.net", "wss://relay.damus.io")
   const val KIND = 24133
 
   private lateinit var app: Context
@@ -40,6 +40,8 @@ object Bunker : RelayPool.Listener {
   private val invites = mutableListOf<Invite>()
   private val clients = mutableListOf<Client>()
   @Volatile private var pool: RelayPool? = null
+  /** Events sent before the service had started its relay pool (first pairing). */
+  private val waiting = mutableListOf<Pair<List<String>, String>>()
 
   /** Module (JS event) and service (notification) want to know about changes. */
   @Volatile var statusListener: (() -> Unit)? = null
@@ -175,8 +177,11 @@ object Bunker : RelayPool.Listener {
 
   fun start() {
     if (pool != null) return
-    pool = RelayPool(this)
+    val p = RelayPool(this)
+    pool = p
     refresh()
+    val queued = synchronized(waiting) { waiting.toList().also { waiting.clear() } }
+    for ((targets, event) in queued) p.publish(targets, event)
   }
 
   fun stop() {
@@ -360,7 +365,16 @@ object Bunker : RelayPool.Listener {
     val content = if (nip04) NostrCrypto.nip04Encrypt(plain, account.secret, to) else NostrCrypto.nip44Encrypt(plain, account.secret, to)
     val ev = JSONObject().put("kind", KIND).put("content", content).put("tags", JSONArray().put(JSONArray().put("p").put(to)))
     val signed = NostrCrypto.signEvent(ev.toString(), account.secret).json
-    pool?.publish(targets.mapNotNull(::normalizeRelay), signed)
+    val urls = targets.mapNotNull(::normalizeRelay)
+    // The first nostrconnect:// pairing starts the service right here: its
+    // pool is not there yet, and the app's connect answer must not get lost.
+    val p = pool ?: synchronized(waiting) {
+      pool ?: run {
+        waiting.add(urls to signed)
+        null
+      }
+    }
+    p?.publish(urls, signed)
   }
 
   // ---------------------------------------------------------------- persistence
