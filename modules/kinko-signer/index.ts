@@ -132,10 +132,13 @@ declare class KinkoSignerModule extends NativeModule<Events> {
   importNcryptsec(ncryptsec: string, password: string, name: string): Promise<Account>;
   isNcryptsec(text: string): boolean;
 
-  writeAppBackup(): Promise<string>;
+  /** Backup file in the cache; with a password it also holds the keys (NIP-49). */
+  writeAppBackup(password: string | null): Promise<string>;
   /** System "save as" dialog; false when the user cancelled. */
-  saveAppBackup(): Promise<boolean>;
-  restoreAppBackup(uri: string): Promise<number>;
+  saveAppBackup(password: string | null): Promise<boolean>;
+  inspectBackup(uri: string): Promise<{ keys: number; newKeys: number; apps: number }>;
+  /** Keys first (password needed if the file has keys), then the apps. */
+  restoreAppBackup(uri: string, password: string | null): Promise<{ keys: number; apps: number }>;
 
   getTor(): boolean;
   setTor(on: boolean): Promise<void>;

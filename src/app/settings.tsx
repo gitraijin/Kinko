@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import * as DocumentPicker from 'expo-document-picker';
+import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
@@ -40,6 +40,10 @@ export default function Settings() {
   const [relay, setRelay] = useState('');
   const [backupNote, setBackupNote] = useState<string | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [withKeys, setWithKeys] = useState(false);
+  const [backupPassword, setBackupPassword] = useState('');
+  const [backupPassword2, setBackupPassword2] = useState('');
   const [update, setUpdate] = useState<{ state: 'checking' | 'current' | 'new' | 'error'; version?: string; page?: string; zapstore?: string } | null>(null);
   const version = Constants.expoConfig?.version ?? '0';
 
@@ -77,37 +81,43 @@ export default function Settings() {
     setRelay('');
   };
 
+  const backupReady = !withKeys || (backupPassword.length >= 8 && backupPassword === backupPassword2);
+
+  /** The password for the keys, or null for apps only; false when the lock was not passed. */
+  const backupKeyPassword = async (): Promise<string | null | false> => {
+    if (!withKeys) return null;
+    if ((await canAuthenticate()) && !(await authenticate(t('backup.withKeys')))) return false;
+    return backupPassword;
+  };
+
   const saveBackup = async () => {
     setBackupError(null);
     setBackupNote(null);
+    const password = await backupKeyPassword();
+    if (password === false) return;
+    setBackupBusy(true);
     try {
-      if (await signer().saveAppBackup()) setBackupNote(t('backup.saved'));
+      if (await signer().saveAppBackup(password)) setBackupNote(t('backup.saved'));
     } catch (e) {
       setBackupError(String((e as Error).message ?? e));
+    } finally {
+      setBackupBusy(false);
     }
   };
 
   const shareBackup = async () => {
     setBackupError(null);
     setBackupNote(null);
+    const password = await backupKeyPassword();
+    if (password === false) return;
+    setBackupBusy(true);
     try {
-      const uri = await signer().writeAppBackup();
+      const uri = await signer().writeAppBackup(password);
       await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: t('backup.share') });
     } catch (e) {
       setBackupError(String((e as Error).message ?? e));
-    }
-  };
-
-  const restoreBackup = async () => {
-    setBackupError(null);
-    setBackupNote(null);
-    const picked = await DocumentPicker.getDocumentAsync({ type: ['application/json', 'text/plain', '*/*'], copyToCacheDirectory: true });
-    if (picked.canceled || !picked.assets?.[0]) return;
-    try {
-      const n = await signer().restoreAppBackup(picked.assets[0].uri);
-      setBackupNote(t('backup.restored', { n }));
-    } catch {
-      setBackupError(t('backup.invalid'));
+    } finally {
+      setBackupBusy(false);
     }
   };
 
@@ -223,11 +233,20 @@ export default function Settings() {
 
       <Card label={t('backup.title')}>
         <Dim>{t('backup.text')}</Dim>
+        <ToggleRow title={t('backup.withKeys')} subtitle={t('backup.withKeysHint')} value={withKeys} onChange={setWithKeys} />
+        {withKeys ? (
+          <>
+            <Input value={backupPassword} onChangeText={setBackupPassword} placeholder={t('ncrypt.password')} secureTextEntry importantForAutofill="no" />
+            <Input value={backupPassword2} onChangeText={setBackupPassword2} placeholder={t('ncrypt.repeat')} secureTextEntry importantForAutofill="no" />
+            {backupPassword2 && backupPassword !== backupPassword2 ? <Dim style={{ color: colors.warning }}>{t('ncrypt.mismatch')}</Dim> : null}
+            {backupPassword && backupPassword.length < 8 ? <Dim>{t('ncrypt.short')}</Dim> : null}
+          </>
+        ) : null}
         <View style={s.row}>
-          <Button label={t('backup.save')} variant="secondary" onPress={saveBackup} style={s.flex} />
-          <Button label={t('backup.share')} variant="secondary" onPress={shareBackup} style={s.flex} />
+          <Button label={t('backup.save')} variant="secondary" onPress={saveBackup} disabled={!backupReady} loading={backupBusy} style={s.flex} />
+          <Button label={t('backup.share')} variant="secondary" onPress={shareBackup} disabled={!backupReady || backupBusy} style={s.flex} />
         </View>
-        <Button label={t('backup.restore')} variant="secondary" onPress={restoreBackup} />
+        <Button label={t('backup.restore')} variant="secondary" onPress={() => router.push('/restore')} />
         {backupNote ? <Dim style={{ color: colors.success }}>{backupNote}</Dim> : null}
         {backupError ? <ErrorText>{backupError}</ErrorText> : null}
       </Card>

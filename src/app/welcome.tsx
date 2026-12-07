@@ -37,6 +37,7 @@ export default function Welcome() {
           <ErrorText>{error}</ErrorText>
           <Button label={t('welcome.create')} onPress={create} loading={busy} />
           <Button label={t('welcome.import')} variant="secondary" onPress={() => router.push('/import')} />
+          <Button label={t('backup.restore')} variant="ghost" onPress={() => router.push('/restore')} />
         </>
       }>
       <View style={s.hero}>

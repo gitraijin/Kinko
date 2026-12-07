@@ -69,14 +69,33 @@ class KinkoSignerModule : Module() {
     return "kinko-apps-$day.json"
   }
 
-  private fun backupJson(ctx: Context): String {
+  /** Apps, rules and NIP-46 apps; with a password also the keys, each as NIP-49 ncryptsec. */
+  private fun backupJson(ctx: Context, password: String?): String {
     Bunker.init(ctx)
-    return org.json.JSONObject()
+    val json = org.json.JSONObject()
       .put("kinko", 1)
       .put("exportedAt", System.currentTimeMillis())
       .put("store", Store.backup())
       .put("bunker", Bunker.backup())
-      .toString(2)
+    if (!password.isNullOrEmpty()) {
+      val keys = org.json.JSONArray()
+      for (a in Vault.accounts()) keys.put(
+        org.json.JSONObject().put("pubkey", a.pubkey).put("name", a.name).put("ncryptsec", Nip49.encrypt(a.secret, password)),
+      )
+      json.put("accounts", keys)
+    }
+    return json.toString(2)
+  }
+
+  private fun readBackup(ctx: Context, uri: String): org.json.JSONObject {
+    val text = try {
+      ctx.contentResolver.openInputStream(android.net.Uri.parse(uri))!!.use { it.readBytes().toString(Charsets.UTF_8) }
+    } catch (e: Exception) { fail(e) }
+    val json = try { org.json.JSONObject(text) } catch (e: Exception) {
+      throw CodedException("ERR_BACKUP", "Not a Kinko backup", e)
+    }
+    if (json.optInt("kinko") != 1) throw CodedException("ERR_BACKUP", "Not a Kinko backup", null)
+    return json
   }
 
   private fun fail(e: Exception): Nothing = throw CodedException("ERR_KINKO", e.message ?: e.toString(), e)
@@ -322,21 +341,21 @@ class KinkoSignerModule : Module() {
     // ---------------------------------------------------------- app backup
 
     /** Writes the app backup (connected apps, rules, NIP-46 apps; no keys) and returns its file:// URI. */
-    AsyncFunction("writeAppBackup") {
+    AsyncFunction("writeAppBackup") { password: String? ->
       val ctx = ready()
       val dir = java.io.File(ctx.cacheDir, "backup").apply { mkdirs() }
       dir.listFiles()?.forEach { it.delete() }
       val file = java.io.File(dir, backupName())
-      file.writeText(backupJson(ctx))
+      file.writeText(backupJson(ctx, password))
       android.net.Uri.fromFile(file).toString()
     }
 
     /** Opens the system "save as" dialog; resolves true when written, false when cancelled. */
-    AsyncFunction("saveAppBackup") { promise: Promise ->
+    AsyncFunction("saveAppBackup") { password: String?, promise: Promise ->
       val ctx = ready()
       val activity = appContext.currentActivity ?: throw CodedException("ERR_NO_ACTIVITY", "No activity", null)
       pendingSave?.first?.resolve(false)
-      pendingSave = promise to backupJson(ctx)
+      pendingSave = promise to backupJson(ctx, password)
       val intent = android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
         .addCategory(android.content.Intent.CATEGORY_OPENABLE)
         .setType("application/json")
@@ -366,22 +385,53 @@ class KinkoSignerModule : Module() {
       }
     }
 
-    /** Reads a backup (file:// or content:// URI) and puts the apps back. Returns how many. */
-    AsyncFunction("restoreAppBackup") { uri: String ->
+    /** What a backup holds: number of keys and apps, and which keys are already here. */
+    AsyncFunction("inspectBackup") { uri: String ->
+      val ctx = ready()
+      val json = readBackup(ctx, uri)
+      val keys = json.optJSONArray("accounts") ?: org.json.JSONArray()
+      val have = Vault.accounts().map { it.pubkey }.toSet()
+      val newKeys = (0 until keys.length()).count { keys.getJSONObject(it).optString("pubkey") !in have }
+      mapOf(
+        "keys" to keys.length(),
+        "newKeys" to newKeys,
+        "apps" to (json.optJSONObject("store")?.optJSONArray("apps")?.length() ?: 0),
+      )
+    }
+
+    /**
+     * Restores a backup: first the keys (password needed if the file has any;
+     * keys already in Kinko are skipped), then the apps for every key now here.
+     */
+    AsyncFunction("restoreAppBackup") { uri: String, password: String? ->
       val ctx = ready()
       Bunker.init(ctx)
-      val text = try {
-        ctx.contentResolver.openInputStream(android.net.Uri.parse(uri))!!.use { it.readBytes().toString(Charsets.UTF_8) }
-      } catch (e: Exception) { fail(e) }
-      val json = try { org.json.JSONObject(text) } catch (e: Exception) {
-        throw CodedException("ERR_BACKUP", "Not a Kinko app backup", e)
+      val json = readBackup(ctx, uri)
+      val keys = json.optJSONArray("accounts") ?: org.json.JSONArray()
+      var added = 0
+      if (keys.length() > 0) {
+        if (password.isNullOrEmpty()) throw CodedException("ERR_PASSWORD", "Password needed", null)
+        val have = Vault.accounts().map { it.pubkey }.toMutableSet()
+        // Decrypt everything first, so a wrong password changes nothing.
+        val secrets = (0 until keys.length()).map { i ->
+          val o = keys.getJSONObject(i)
+          val secret = try { Nip49.decrypt(o.getString("ncryptsec"), password) } catch (e: Exception) {
+            throw CodedException("ERR_PASSWORD", "Wrong password", e)
+          }
+          secret to o.optString("name")
+        }
+        for ((secret, name) in secrets) {
+          if (NostrCrypto.publicKey(secret) in have) continue
+          Vault.add(secret, name)
+          have.add(NostrCrypto.publicKey(secret))
+          added++
+        }
       }
-      if (json.optInt("kinko") != 1) throw CodedException("ERR_BACKUP", "Not a Kinko app backup", null)
       val accounts = Vault.accounts().map { it.pubkey }.toSet()
-      val n = Store.restore(json.optJSONObject("store") ?: org.json.JSONObject(), accounts)
+      val apps = Store.restore(json.optJSONObject("store") ?: org.json.JSONObject(), accounts)
       Bunker.restore(json.optJSONObject("bunker") ?: org.json.JSONObject(), accounts)
       Bunker.onChange()
-      n
+      mapOf("keys" to added, "apps" to apps)
     }
 
     // ---------------------------------------------------------- Tor, relay-login whitelist, PIN
