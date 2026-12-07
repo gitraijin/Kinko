@@ -1,0 +1,115 @@
+/**
+ * A pretend signer with sample data, for screenshots of the web build only
+ * (`EXPO_PUBLIC_KINKO_DEMO=1 npx expo start --web`). It holds no keys and signs
+ * nothing. The Android app always uses the native module and never loads this.
+ */
+import ExpoSecureStore from 'expo-secure-store/build/ExpoSecureStore';
+
+import type { Account, BunkerState, ConnectedApp, LogEntry, Permission } from './index';
+
+// SecureStore has no web version: keep settings (theme, language) in localStorage.
+const store = ExpoSecureStore as Record<string, unknown>;
+store.getValueWithKeyAsync = async (key: string) => localStorage.getItem(key);
+store.setValueWithKeyAsync = async (value: string, key: string) => localStorage.setItem(key, value);
+store.deleteValueWithKeyAsync = async (key: string) => localStorage.removeItem(key);
+
+const now = Date.now();
+const min = 60_000;
+
+const accounts: Account[] = [
+  {
+    pubkey: '7351be71aa395540718df71878a0da7fbc75d25df0710ea07fa8c37e1b553bbb',
+    npub: 'npub1wdgmuud28925quvd7uv83gx60778t5ja7pcsagrl4rphux648wass563df',
+    name: 'Main',
+    createdAt: now - 30 * 24 * 60 * min,
+  },
+  {
+    pubkey: '3d293ec7fd4262d975827338d0c1a2c459b607f140a40a93ec27c819affbe3b1',
+    npub: 'npub1855na3lagf3djavzwvudpsdzc3vmvpl3gzjq4ylvylypntlmuwcshzrju3',
+    name: 'Zaps',
+    createdAt: now - 9 * 24 * 60 * min,
+  },
+];
+const main = accounts[0].pubkey;
+
+function app(id: string, key: string, name: string, policy: 'basic' | 'manual', lastUsed: number, relays: string[] = []): ConnectedApp {
+  return {
+    id,
+    key,
+    pubkey: main,
+    name,
+    policy,
+    createdAt: now - 20 * 24 * 60 * min,
+    lastUsed: now - lastUsed * min,
+    web: key.startsWith('web:'),
+    nip46: key.startsWith('nip46:'),
+    relays,
+  };
+}
+
+const relays = ['wss://relay.raijinhub.com', 'wss://relay.primal.net', 'wss://relay.damus.io'];
+const apps: ConnectedApp[] = [
+  app('a1', 'com.vitorpamplona.amethyst', 'Amethyst', 'basic', 2),
+  app('a2', 'nip46:fujin-desktop', 'Fujin Air Desktop', 'basic', 5, relays),
+  app('a3', 'com.raijin.fujin', 'Fujin Air', 'basic', 41),
+  app('a4', 'nip46:raijinnews', 'RaijinNews', 'manual', 180, relays.slice(0, 1)),
+  app('a5', 'com.oxchat.nostr', '0xchat', 'manual', 60 * 26),
+];
+
+const log: LogEntry[] = [
+  { time: now - 2 * min, appId: 'a1', type: 'sign_event', kind: 7, result: 'auto', detail: '' },
+  { time: now - 3 * min, appId: 'a1', type: 'sign_event', kind: 1, result: 'auto', detail: '' },
+  { time: now - 5 * min, appId: 'a2', type: 'sign_event', kind: 1, result: 'auto', detail: '' },
+  { time: now - 6 * min, appId: 'a2', type: 'nip44_decrypt', kind: -1, result: 'auto', detail: '' },
+  { time: now - 12 * min, appId: 'a1', type: 'sign_event', kind: 0, result: 'approved', detail: '' },
+  { time: now - 41 * min, appId: 'a3', type: 'sign_event', kind: 9735, result: 'auto', detail: '' },
+  { time: now - 180 * min, appId: 'a4', type: 'sign_event', kind: 3, result: 'rejected', detail: '' },
+  { time: now - 181 * min, appId: 'a4', type: 'sign_event', kind: 11, result: 'approved', detail: '' },
+  { time: now - 60 * 26 * min, appId: 'a5', type: 'nip04_decrypt', kind: -1, result: 'approved', detail: '' },
+];
+
+const bunker: BunkerState = {
+  enabled: true,
+  running: true,
+  killSwitch: false,
+  tor: false,
+  relays,
+  defaultRelays: relays,
+  status: [
+    { url: relays[0], connected: true, latency: 84, sent: 112, errors: 0 },
+    { url: relays[1], connected: true, latency: 131, sent: 108, errors: 0 },
+    { url: relays[2], connected: true, latency: 167, sent: 97, errors: 1 },
+  ],
+  invites: [],
+};
+
+const permissions: Permission[] = [
+  { type: 'sign_event', kind: 0, allow: true, until: 0 },
+  { type: 'sign_event', kind: 3, allow: false, until: 0 },
+];
+
+const impl: Record<string, (...args: never[]) => unknown> = {
+  getAccounts: async () => accounts,
+  getApps: async () => apps,
+  getApp: async (id: string) => apps.find((a) => a.id === id) ?? null,
+  getPermissions: async () => permissions,
+  getLog: async (appId: string | null, limit: number) => log.filter((e) => !appId || e.appId === appId).slice(0, limit),
+  basicKinds: () => [1, 4, 5, 6, 7, 9, 11, 14, 16, 1111, 9734, 9735, 22242, 24133, 30023],
+  getAppInfo: async () => null,
+  getBunker: async () => bunker,
+  getPending: async () => [],
+  isValidSecret: () => false,
+  isNcryptsec: () => false,
+  npub: (pubkey: string) => accounts.find((a) => a.pubkey === pubkey)?.npub ?? pubkey,
+  isIgnoringBatteryOptimizations: () => true,
+  getTor: () => false,
+  isOrbotInstalled: () => true,
+  getAuthWhitelist: () => ['relay.raijinhub.com'],
+  relayHost: (text: string) => text.replace(/^wss?:\/\//, '').replace(/\/.*$/, '') || null,
+  addListener: () => ({ remove() {} }),
+};
+
+/** Everything not listed above does nothing. */
+export const demoSigner = new Proxy(impl, {
+  get: (target, name: string) => target[name] ?? (async () => null),
+}) as unknown;

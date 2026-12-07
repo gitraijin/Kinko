@@ -13,7 +13,7 @@
         "./modules/kinko-signer/index.ts"
       ],
       "@scan": [
-        "./modules/kinko-scan/index.ts"
+        "./modules/kinko-scan/index"
       ]
     }
   },

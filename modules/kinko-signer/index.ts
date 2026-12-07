@@ -154,7 +154,10 @@ declare class KinkoSignerModule extends NativeModule<Events> {
   reject(ids: string[], options: { remember?: Remember; until?: number }): Promise<void>;
 }
 
-const native = requireOptionalNativeModule<KinkoSignerModule>('KinkoSigner');
+const native =
+  requireOptionalNativeModule<KinkoSignerModule>('KinkoSigner') ??
+  // Web screenshots only: sample data, no keys (see demo.ts).
+  (process.env.EXPO_PUBLIC_KINKO_DEMO === '1' ? (require('./demo').demoSigner as KinkoSignerModule) : null);
 
 /** The native signer. Throws where it is missing (web, Expo Go). */
 export function signer(): KinkoSignerModule {

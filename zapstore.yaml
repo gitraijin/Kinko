@@ -5,29 +5,39 @@ release_source: ./dist/zapstore/kinko.apk
 metadata_sources: []
 
 name: Kinko
-summary: A Nostr signer that works like Amber. Your keys stay in the vault, apps ask and you decide.
+summary: A Nostr signer for Android. Your keys stay in the vault, apps ask and you decide.
 description: |
   Kinko (金庫, "the vault") keeps your Nostr secret keys on your phone and signs for your apps.
 
-  - Works like **Amber**: NIP-55 intents and content provider, so every app with "log in with Amber" works with Kinko
+  - **Signer app (NIP-55)**: intents and content provider, so apps with a "log in with Amber" button work with Kinko too
   - **Bunker (NIP-46)** for desktop and web apps: bunker:// links with a one-time secret, nostrconnect:// pairing by link, paste or QR scan
   - A quiet notification shows your relays (latency, sent answers, errors) with reconnect, kill switch and stop
   - Rules per app: sign basic actions silently or ask every time; remember a choice for an hour, a day or forever
   - Kill switch: reject every request at once
+  - Connect an app from the home screen: scan a QR code, paste a link or create a bunker link
   - Several accounts, Nostr profile pictures, nsec backup behind your screen lock, activity log
+  - Encrypted key backup as ncryptsec (NIP-49), import too
+  - Backup file with apps, rules and (optionally) your keys under a password; restore it right from the welcome screen
+  - Own PIN or the screen lock, for the app and for every approval
+  - Tor through Orbot for the bunker relays; trusted relays for NIP-42 logins
   - Keys live only in native code, encrypted with a key from the Android Keystore. No servers, no tracking
+  - Nine themes and your own accent color
   - Nine languages: English, German, Spanish, French, Italian, Portuguese, Japanese, Chinese, Russian
 
   Kinko is beta software. Keep a backup of your nsec.
 license: AGPL-3.0-only
 website: https://raijinhub.com/kinko/
-tags: [nostr, signer, nip55, nip46, bunker, amber, keys]
+tags: [nostr, signer, nip55, nip46, nip49, bunker, keys]
 icon: ./assets/images/icon.png
 images:
   - ./assets/zapstore/01-home.png
+  - ./assets/zapstore/07-home-nostr.png
   - ./assets/zapstore/02-connect.png
   - ./assets/zapstore/03-approve.png
+  - ./assets/zapstore/09-bunker-light.png
+  - ./assets/zapstore/08-app-mono.png
+  - ./assets/zapstore/10-activity-oled.png
+  - ./assets/zapstore/12-account-paper.png
+  - ./assets/zapstore/11-settings-bitcoin.png
   - ./assets/zapstore/04-bunker.png
-  - ./assets/zapstore/06-bunker-settings.png
-  - ./assets/zapstore/05-activity.png
-supported_nips: ["04", "44", "46", "55", "57"]
+supported_nips: ["04", "42", "44", "46", "49", "55", "57"]
