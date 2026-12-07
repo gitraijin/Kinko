@@ -2,7 +2,7 @@
   "expo": {
     "name": "Kinko",
     "slug": "kinko",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "kinko",
@@ -10,7 +10,7 @@
     "backgroundColor": "#0E0B07",
     "android": {
       "package": "com.raijin.kinko",
-      "versionCode": 5,
+      "versionCode": 6,
       "allowBackup": false,
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
@@ -81,7 +81,8 @@
         }
       ],
       "./plugins/withKinkoSigner",
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -112,6 +112,38 @@ object Bunker : RelayPool.Listener {
     save()
   }
 
+  // ---------------------------------------------------------------- backup
+
+  /** NIP-46 apps (their client keys and relays) and the bunker relays. */
+  @Synchronized
+  fun backup(): JSONObject = JSONObject()
+    .put("relays", JSONArray(relays))
+    .put("clients", JSONArray().apply {
+      clients.forEach { put(JSONObject().put("client", it.client).put("pubkey", it.pubkey).put("relays", JSONArray(it.relays)).put("nip04", it.nip04)) }
+    })
+
+  /** NIP-46 apps back from a backup, for accounts in `accounts`; the bunker starts if there are any. */
+  fun restore(json: JSONObject, accounts: Set<String>) {
+    var added = false
+    synchronized(this) {
+      val list = json.optJSONArray("clients") ?: JSONArray()
+      for (i in 0 until list.length()) {
+        val o = list.getJSONObject(i)
+        val client = o.getString("client")
+        val pubkey = o.getString("pubkey")
+        if (pubkey !in accounts || clients.any { it.client == client && it.pubkey == pubkey }) continue
+        val r = o.optJSONArray("relays") ?: JSONArray()
+        clients.add(Client(client, pubkey, (0 until r.length()).map { r.getString(it) }, o.optBoolean("nip04")))
+        added = true
+      }
+      save()
+    }
+    if (added) {
+      ensureRunning()
+      refresh()
+    }
+  }
+
   // ---------------------------------------------------------------- nostrconnect://
 
   data class ConnectInfo(val client: String, val relays: List<String>, val secret: String?, val name: String?, val url: String?, val perms: List<Pair<String, Int>>)
@@ -177,7 +209,7 @@ object Bunker : RelayPool.Listener {
 
   fun start() {
     if (pool != null) return
-    val p = RelayPool(this)
+    val p = RelayPool(this, KinkoPrefs.proxy(app))
     pool = p
     refresh()
     val queued = synchronized(waiting) { waiting.toList().also { waiting.clear() } }
@@ -191,6 +223,14 @@ object Bunker : RelayPool.Listener {
   }
 
   fun reconnect() = pool?.reconnectAll()
+
+  /** A new pool with the current proxy (Tor switched on or off). */
+  fun restartPool() {
+    if (pool == null) return
+    pool?.stop()
+    pool = null
+    start()
+  }
 
   fun ensureRunning() {
     synchronized(this) {

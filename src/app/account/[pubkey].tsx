@@ -25,7 +25,11 @@ export default function AccountScreen() {
   }, pubkey);
   const [edited, setName] = useState<string | null>(null);
   const [nsec, setNsec] = useState<string | null>(null);
-  const [copied, setCopied] = useState<'npub' | 'nsec' | null>(null);
+  const [copied, setCopied] = useState<'npub' | 'nsec' | 'ncrypt' | null>(null);
+  const [password, setPassword] = useState('');
+  const [password2, setPassword2] = useState('');
+  const [ncrypt, setNcrypt] = useState<string | null>(null);
+  const [encrypting, setEncrypting] = useState(false);
   const profiles = useProfiles(pubkey ? [pubkey] : []);
 
   const index = data?.accounts.findIndex((a) => a.pubkey === pubkey) ?? -1;
@@ -36,7 +40,19 @@ export default function AccountScreen() {
 
   const name = edited ?? account.name;
 
-  const copy = async (what: 'npub' | 'nsec', value: string) => {
+  const encrypt = async () => {
+    if ((await canAuthenticate()) && !(await authenticate(t('ncrypt.title')))) return;
+    setEncrypting(true);
+    try {
+      setNcrypt(await signer().exportNcryptsec(account.pubkey, password));
+      setPassword('');
+      setPassword2('');
+    } finally {
+      setEncrypting(false);
+    }
+  };
+
+  const copy = async (what: 'npub' | 'nsec' | 'ncrypt', value: string) => {
     await Clipboard.setStringAsync(value);
     setCopied(what);
     setTimeout(() => setCopied(null), 1500);
@@ -102,6 +118,31 @@ export default function AccountScreen() {
         {nsec ? <Secret value={nsec} /> : null}
         <Button label={nsec ? t('account.hide') : t('account.reveal')} variant={fresh && !nsec ? 'primary' : 'secondary'} onPress={reveal} />
         {nsec ? <Button label={copied === 'nsec' ? t('common.copied') : t('common.copy')} variant="ghost" onPress={() => copy('nsec', nsec)} /> : null}
+      </Card>
+
+      <Card label={t('ncrypt.title')}>
+        <Dim>{t('ncrypt.text')}</Dim>
+        {ncrypt ? (
+          <>
+            <Txt style={s.key} selectable>{ncrypt}</Txt>
+            <Button label={copied === 'ncrypt' ? t('common.copied') : t('common.copy')} variant="secondary" onPress={() => copy('ncrypt', ncrypt)} />
+            <Button label={t('account.hide')} variant="ghost" onPress={() => setNcrypt(null)} />
+          </>
+        ) : (
+          <>
+            <Input value={password} onChangeText={setPassword} placeholder={t('ncrypt.password')} secureTextEntry importantForAutofill="no" />
+            <Input value={password2} onChangeText={setPassword2} placeholder={t('ncrypt.repeat')} secureTextEntry importantForAutofill="no" />
+            {password2 && password !== password2 ? <Dim style={{ color: colors.warning }}>{t('ncrypt.mismatch')}</Dim> : null}
+            {password && password.length < 8 ? <Dim>{t('ncrypt.short')}</Dim> : null}
+            <Button
+              label={encrypting ? t('ncrypt.working') : t('ncrypt.button')}
+              variant="secondary"
+              loading={encrypting}
+              disabled={password.length < 8 || password !== password2}
+              onPress={encrypt}
+            />
+          </>
+        )}
       </Card>
 
       <Card label={t('account.name')}>

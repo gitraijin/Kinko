@@ -21,13 +21,25 @@ works like [Amber](https://github.com/greenart7c3/Amber), so every app with
   the relays and shows them like Amber does ("2 of 3 relays connected", per
   relay latency, sent and errors) with reconnect, kill switch and stop; starts
   again after a reboot
+- "Connect an app" on the home screen: scan a nostrconnect:// QR code, paste
+  a link or create a bunker:// link
 - Kill switch: rejects every request at once
-- Several accounts, new key or nsec/hex import, nsec backup (screen lock,
-  screenshots blocked), npub QR code
+- Several accounts, new key, nsec/hex or ncryptsec import, nsec backup
+  (screen lock, screenshots blocked), encrypted backup as ncryptsec (NIP-49,
+  scrypt log_n 16, checked against rust-nostr both ways), npub QR code
+- App backup: connected apps, rules and NIP-46 apps as a JSON file (no keys);
+  restoring brings back the apps of accounts that are in Kinko
+- Tor through Orbot: the bunker's relay connections use Orbot's SOCKS port
+  (127.0.0.1:9050, host names resolved by Tor)
+- Trusted relays for logins: NIP-42 logins (kind 22242) for these relays are
+  signed for every app without asking
 - Activity log per app and overall
-- Optional screen lock for the app and for every approval
+- Optional lock for the app and for every approval: the screen lock, or
+  Kinko's own PIN (PBKDF2 hash in SecureStore, pauses after wrong tries,
+  fingerprint as an alternative)
+- Feedback link and update check (raijinhub.com/kinko/version.json)
 - Kumo style (Space Grotesk, soft filled cards and pills) with themes and accent colors
-- English and German
+- Nine languages
 
 ## Security
 
@@ -68,7 +80,7 @@ Release builds are signed with the RaijinHub release key when
 
 ## Not yet
 
-- NIP-49 (ncryptsec) import/export, NIP-06 seed words
+- NIP-06 seed words
 
 ## License
 

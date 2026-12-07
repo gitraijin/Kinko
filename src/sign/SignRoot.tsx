@@ -2,6 +2,7 @@ import { SpaceGrotesk_400Regular, SpaceGrotesk_500Medium, SpaceGrotesk_700Bold, 
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { PinPrompt } from '@/components/PinPrompt';
 import { PreferencesProvider, usePreferences } from '@/lib/preferences';
 import { ProfilesProvider } from '@/lib/profiles';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -32,6 +33,7 @@ function Ready() {
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
       <SignScreen />
+      <PinPrompt />
     </>
   );
 }

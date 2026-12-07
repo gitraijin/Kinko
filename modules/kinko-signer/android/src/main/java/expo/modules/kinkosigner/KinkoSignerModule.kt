@@ -204,6 +204,7 @@ class KinkoSignerModule : Module() {
         "enabled" to Bunker.isEnabled(),
         "running" to Bunker.running,
         "killSwitch" to Signer.killSwitch(ctx),
+        "tor" to KinkoPrefs.tor(ctx),
         "relays" to Bunker.relays(),
         "defaultRelays" to Bunker.DEFAULT_RELAYS,
         "status" to Bunker.stats().map {
@@ -274,6 +275,105 @@ class KinkoSignerModule : Module() {
       val ctx = ready()
       Signer.setKillSwitch(ctx, on)
       Bunker.onChange()
+    }
+
+    // ---------------------------------------------------------- key backup (NIP-49)
+
+    /** The key encrypted with a password (ncryptsec1…). JavaScript asks for the lock first. */
+    AsyncFunction("exportNcryptsec") { pubkey: String, password: String ->
+      ready()
+      val a = Vault.account(pubkey) ?: throw CodedException("ERR_KINKO", "Unknown account", null)
+      try { Nip49.encrypt(a.secret, password) } catch (e: Exception) { fail(e) }
+    }
+
+    AsyncFunction("importNcryptsec") { ncryptsec: String, password: String, name: String ->
+      ready()
+      val secret = try { Nip49.decrypt(ncryptsec, password) } catch (e: Exception) {
+        throw CodedException("ERR_PASSWORD", "Wrong password or broken ncryptsec", e)
+      }
+      try { account(Vault.add(secret, name)) } catch (e: Exception) { fail(e) }
+    }
+
+    Function("isNcryptsec") { text: String -> Nip49.isNcryptsec(text) }
+
+    // ---------------------------------------------------------- app backup
+
+    /** Writes the app backup (connected apps, rules, NIP-46 apps; no keys) and returns its file:// URI. */
+    AsyncFunction("writeAppBackup") {
+      val ctx = ready()
+      Bunker.init(ctx)
+      val json = org.json.JSONObject()
+        .put("kinko", 1)
+        .put("exportedAt", System.currentTimeMillis())
+        .put("store", Store.backup())
+        .put("bunker", Bunker.backup())
+      val dir = java.io.File(ctx.cacheDir, "backup").apply { mkdirs() }
+      dir.listFiles()?.forEach { it.delete() }
+      val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+      val file = java.io.File(dir, "kinko-apps-$day.json")
+      file.writeText(json.toString(2))
+      android.net.Uri.fromFile(file).toString()
+    }
+
+    /** Reads a backup (file:// or content:// URI) and puts the apps back. Returns how many. */
+    AsyncFunction("restoreAppBackup") { uri: String ->
+      val ctx = ready()
+      Bunker.init(ctx)
+      val text = try {
+        ctx.contentResolver.openInputStream(android.net.Uri.parse(uri))!!.use { it.readBytes().toString(Charsets.UTF_8) }
+      } catch (e: Exception) { fail(e) }
+      val json = try { org.json.JSONObject(text) } catch (e: Exception) {
+        throw CodedException("ERR_BACKUP", "Not a Kinko app backup", e)
+      }
+      if (json.optInt("kinko") != 1) throw CodedException("ERR_BACKUP", "Not a Kinko app backup", null)
+      val accounts = Vault.accounts().map { it.pubkey }.toSet()
+      val n = Store.restore(json.optJSONObject("store") ?: org.json.JSONObject(), accounts)
+      Bunker.restore(json.optJSONObject("bunker") ?: org.json.JSONObject(), accounts)
+      Bunker.onChange()
+      n
+    }
+
+    // ---------------------------------------------------------- Tor, relay-login whitelist, PIN
+
+    Function("getTor") { KinkoPrefs.tor(context) }
+
+    AsyncFunction("setTor") { on: Boolean ->
+      val ctx = ready()
+      Bunker.init(ctx)
+      KinkoPrefs.setTor(ctx, on)
+      Bunker.restartPool()
+      Bunker.onChange()
+    }
+
+    Function("isOrbotInstalled") { KinkoPrefs.orbotInstalled(context) }
+
+    /** Opens Orbot, or its F-Droid/Play page if it is missing. */
+    AsyncFunction("openOrbot") {
+      val ctx = ready()
+      val launch = ctx.packageManager.getLaunchIntentForPackage(KinkoPrefs.ORBOT_PACKAGE)
+        ?: android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=${KinkoPrefs.ORBOT_PACKAGE}"))
+      launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+      try { ctx.startActivity(launch) } catch (e: Exception) {
+        ctx.startActivity(
+          android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://f-droid.org/packages/${KinkoPrefs.ORBOT_PACKAGE}/"))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+      }
+    }
+
+    Function("getAuthWhitelist") { KinkoPrefs.authWhitelist(context) }
+
+    AsyncFunction("setAuthWhitelist") { relays: List<String> ->
+      KinkoPrefs.setAuthWhitelist(ready(), relays)
+      KinkoPrefs.authWhitelist(context)
+    }
+
+    Function("relayHost") { text: String -> KinkoPrefs.relayHost(text) }
+
+    /** PBKDF2-HMAC-SHA256 (200 000 rounds) of the app PIN, hex. */
+    AsyncFunction("hashPin") { pin: String, saltHex: String ->
+      val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), saltHex.hexToBytes(), 200_000, 256)
+      javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded.toHex()
     }
 
     AsyncFunction("reconnectBunker") {

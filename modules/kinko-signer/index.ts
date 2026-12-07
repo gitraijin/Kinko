@@ -72,6 +72,8 @@ export type BunkerState = {
   enabled: boolean;
   running: boolean;
   killSwitch: boolean;
+  /** Relay connections go through Orbot (Tor). */
+  tor: boolean;
   relays: string[];
   defaultRelays: string[];
   status: RelayStatus[];
@@ -125,6 +127,22 @@ declare class KinkoSignerModule extends NativeModule<Events> {
   reconnectBunker(): Promise<void>;
   isIgnoringBatteryOptimizations(): boolean;
   requestIgnoreBatteryOptimizations(): void;
+
+  exportNcryptsec(pubkey: string, password: string): Promise<string>;
+  importNcryptsec(ncryptsec: string, password: string, name: string): Promise<Account>;
+  isNcryptsec(text: string): boolean;
+
+  writeAppBackup(): Promise<string>;
+  restoreAppBackup(uri: string): Promise<number>;
+
+  getTor(): boolean;
+  setTor(on: boolean): Promise<void>;
+  isOrbotInstalled(): boolean;
+  openOrbot(): Promise<void>;
+  getAuthWhitelist(): string[];
+  setAuthWhitelist(relays: string[]): Promise<string[]>;
+  relayHost(text: string): string | null;
+  hashPin(pin: string, saltHex: string): Promise<string>;
 
   getPending(): Promise<PendingRequest[]>;
   approve(ids: string[], options: ApproveOptions): Promise<string[]>;

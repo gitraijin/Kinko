@@ -198,6 +198,8 @@ object Signer {
     val app = Store.app(Store.appId(req.appKey, account.pubkey)) ?: return Decision.ASK
     if (req.type == GET_PUBLIC_KEY) return Decision.ALLOW
     Store.permission(app.id, req.type, req.kind)?.let { return if (it.allow) Decision.ALLOW else Decision.REJECT }
+    // Relay logins (NIP-42) for relays the user trusts: signed for every app.
+    if (req.type == SIGN_EVENT && req.kind == 22242 && appContext?.let { KinkoPrefs.isWhitelistedAuth(it, req.content) } == true) return Decision.ALLOW
     if (app.policy == "basic" && isBasic(req.type, req.kind)) return Decision.ALLOW
     return Decision.ASK
   }

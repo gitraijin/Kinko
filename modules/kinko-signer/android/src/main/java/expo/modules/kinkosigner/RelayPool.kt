@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
  * messages queued while a relay is down, and the numbers for the
  * notification (latency, sent, errors).
  */
-class RelayPool(private val listener: Listener) {
+class RelayPool(private val listener: Listener, proxy: java.net.Proxy = java.net.Proxy.NO_PROXY) {
   interface Listener {
     fun onEvent(relay: String, event: JSONObject)
     fun onAuth(relay: String, challenge: String)
@@ -27,9 +27,11 @@ class RelayPool(private val listener: Listener) {
   data class Stats(val url: String, val connected: Boolean, val latency: Long, val sent: Int, val received: Int, val errors: Int)
 
   private val client = OkHttpClient.Builder()
+    .proxy(proxy)
     .pingInterval(30, TimeUnit.SECONDS)
     .readTimeout(0, TimeUnit.MILLISECONDS)
-    .connectTimeout(15, TimeUnit.SECONDS)
+    // Tor needs longer to build a circuit.
+    .connectTimeout(if (proxy.type() == java.net.Proxy.Type.SOCKS) 60 else 15, TimeUnit.SECONDS)
     .build()
   private val scheduler = Executors.newSingleThreadScheduledExecutor()
   private val relays = ConcurrentHashMap<String, Relay>()

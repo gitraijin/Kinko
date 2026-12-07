@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { LockGate } from '@/components/LockGate';
+import { PinPrompt } from '@/components/PinPrompt';
 import { PreferencesProvider, usePreferences } from '@/lib/preferences';
 import { ProfilesProvider } from '@/lib/profiles';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -35,9 +36,12 @@ function App() {
 
   if (!ready) return null;
   return (
-    <LockGate>
-      <StatusBar style={dark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }} />
-    </LockGate>
+    <>
+      <LockGate>
+        <StatusBar style={dark ? 'light' : 'dark'} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'slide_from_right' }} />
+      </LockGate>
+      <PinPrompt />
+    </>
   );
 }

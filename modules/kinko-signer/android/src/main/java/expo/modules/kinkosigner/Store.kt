@@ -181,6 +181,54 @@ object Store {
     saveLog()
   }
 
+  // ---------------------------------------------------------------- backup
+
+  /** Apps and their rules (no keys, no log) for the app backup. */
+  @Synchronized
+  fun backup(): JSONObject = JSONObject()
+    .put("apps", JSONArray().apply {
+      appList().forEach {
+        put(JSONObject().put("key", it.key).put("pubkey", it.pubkey).put("name", it.name).put("policy", it.policy).put("createdAt", it.createdAt).put("lastUsed", it.lastUsed))
+      }
+    })
+    .put("permissions", JSONArray().apply {
+      permissionList().forEach {
+        put(JSONObject().put("appId", it.appId).put("type", it.type).put("kind", it.kind).put("allow", it.allow).put("until", it.until))
+      }
+    })
+
+  /**
+   * Puts apps back from a backup, only for accounts in `accounts`. An app that
+   * is already connected keeps its own settings. Returns how many came back.
+   */
+  @Synchronized
+  fun restore(json: JSONObject, accounts: Set<String>): Int {
+    val list = appList()
+    val perms = permissionList()
+    val restored = mutableSetOf<String>()
+    val apps = json.optJSONArray("apps") ?: JSONArray()
+    for (i in 0 until apps.length()) {
+      val o = apps.getJSONObject(i)
+      val key = o.getString("key")
+      val pubkey = o.getString("pubkey")
+      val id = appId(key, pubkey)
+      if (pubkey !in accounts || list.any { it.id == id }) continue
+      val policy = o.optString("policy").takeIf { it == "basic" || it == "manual" } ?: "manual"
+      list.add(App(id, key, pubkey, o.optString("name", key), policy, o.optLong("createdAt"), o.optLong("lastUsed")))
+      restored.add(id)
+    }
+    val rules = json.optJSONArray("permissions") ?: JSONArray()
+    for (i in 0 until rules.length()) {
+      val o = rules.getJSONObject(i)
+      val appId = o.getString("appId")
+      if (appId !in restored) continue
+      perms.add(Permission(appId, o.getString("type"), o.getInt("kind"), o.getBoolean("allow"), o.optLong("until")))
+    }
+    saveApps()
+    savePermissions()
+    return restored.size
+  }
+
   // ---------------------------------------------------------------- persistence
 
   private fun appList(): MutableList<App> = apps ?: read("apps.json").let { json ->
