@@ -38,6 +38,12 @@ export const pt: Record<StringKey, string> = {
   'home.activity': 'Atividade',
   'home.accounts': 'Contas',
   'home.settings': 'Definições',
+  'home.connect': 'Ligar uma app',
+  'home.connectText': 'Digitaliza o código QR da app ou cola a sua ligação nostrconnect://. As apps sem código QR recebem de ti uma ligação bunker://.',
+  'home.scan': 'Digitalizar código QR',
+  'home.paste': 'Colar ligação',
+  'home.newBunker': 'Criar ligação bunker',
+  'home.noLink': 'Não há nenhuma ligação nostrconnect:// na área de transferência.',
   'home.lastUsed': 'usada {when}',
 
   'policy.basic': 'Ações básicas',

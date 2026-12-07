@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -13,6 +13,8 @@ export default function Scan() {
   const t = useT();
   const s = useStyles();
   const [allowed, setAllowed] = useState<boolean | null>(null);
+  // next=nostrconnect: opened from the home screen, go straight to pairing.
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const done = useRef(false);
 
   useEffect(() => {
@@ -29,6 +31,10 @@ export default function Scan() {
             onScan={({ nativeEvent }) => {
               if (done.current) return;
               done.current = true;
+              if (next === 'nostrconnect') {
+                router.replace({ pathname: '/nostrconnect', params: { uri: nativeEvent.data } });
+                return;
+              }
               deliverScan(nativeEvent.data);
               router.back();
             }}

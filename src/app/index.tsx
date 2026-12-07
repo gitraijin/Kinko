@@ -1,3 +1,4 @@
+import * as Clipboard from 'expo-clipboard';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -5,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
 import { Avatar } from '@/components/Avatar';
 import { BrandMark } from '@/components/BrandMark';
-import { Badge, Card, Dim, IconButton, Label, Row, Screen, Title, Txt } from '@/components/ui';
+import { Badge, Button, Card, Dim, ErrorText, IconButton, Label, Row, Screen, Title, Txt } from '@/components/ui';
 import { useBunker } from '@/lib/bunker';
 import { useLoad } from '@/lib/data';
 import { ago, shortKey } from '@/lib/format';
@@ -20,6 +21,7 @@ export default function Home() {
   const { colors } = useTheme();
   const { bunker } = useBunker();
   const [pubkeys, setPubkeys] = useState<string[]>([]);
+  const [pasteError, setPasteError] = useState(false);
   const profiles = useProfiles(pubkeys);
   const { data } = useLoad(async () => {
     const [accounts, apps] = await Promise.all([signer().getAccounts(), signer().getApps()]);
@@ -72,6 +74,26 @@ export default function Home() {
         />
       </Card>
 
+      <Card style={s.connect}>
+        <Txt style={s.emptyTitle}>{t('home.connect')}</Txt>
+        <Dim>{t('home.connectText')}</Dim>
+        <Button label={t('home.scan')} onPress={() => router.push({ pathname: '/scan', params: { next: 'nostrconnect' } })} />
+        <View style={s.buttons}>
+          <Button
+            label={t('home.paste')}
+            variant="secondary"
+            style={s.half}
+            onPress={async () => {
+              const text = (await Clipboard.getStringAsync()).trim();
+              setPasteError(!text.startsWith('nostrconnect://'));
+              if (text.startsWith('nostrconnect://')) router.push({ pathname: '/nostrconnect', params: { uri: text } });
+            }}
+          />
+          <Button label={t('home.newBunker')} variant="secondary" style={s.half} onPress={() => router.push('/bunker-new')} />
+        </View>
+        {pasteError ? <ErrorText>{t('home.noLink')}</ErrorText> : null}
+      </Card>
+
       <Label style={s.section}>{t('home.apps')}</Label>
       {data.apps.length === 0 ? (
         <Card>
@@ -110,5 +132,8 @@ const useStyles = makeStyles((c) =>
     section: { marginTop: space.sm, marginLeft: space.sm },
     dot: { width: 12, height: 12, borderRadius: 6, marginHorizontal: 16 },
     emptyTitle: { fontFamily: fonts.bold, fontSize: 17 },
+    connect: { gap: space.sm },
+    buttons: { flexDirection: 'row', gap: space.sm },
+    half: { flex: 1 },
   }),
 );

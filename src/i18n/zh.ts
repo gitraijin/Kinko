@@ -38,6 +38,12 @@ export const zh: Record<StringKey, string> = {
   'home.activity': '活动',
   'home.accounts': '账户',
   'home.settings': '设置',
+  'home.connect': '连接应用',
+  'home.connectText': '扫描应用的二维码，或粘贴它的 nostrconnect:// 链接。没有二维码的应用，请给它一个 bunker:// 链接。',
+  'home.scan': '扫描二维码',
+  'home.paste': '粘贴链接',
+  'home.newBunker': '创建 bunker 链接',
+  'home.noLink': '剪贴板中没有 nostrconnect:// 链接。',
   'home.lastUsed': '{when}使用',
 
   'policy.basic': '基本操作',

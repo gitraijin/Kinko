@@ -37,6 +37,12 @@ export const fr: Record<StringKey, string> = {
   'home.activity': 'Activité',
   'home.accounts': 'Comptes',
   'home.settings': 'Réglages',
+  'home.connect': 'Connecter une app',
+  'home.connectText': 'Scanne le code QR de l\'app ou colle son lien nostrconnect://. Les apps sans code QR reçoivent de toi un lien bunker://.',
+  'home.scan': 'Scanner le code QR',
+  'home.paste': 'Coller le lien',
+  'home.newBunker': 'Créer un lien bunker',
+  'home.noLink': 'Aucun lien nostrconnect:// dans le presse-papiers.',
   'home.lastUsed': 'utilisée {when}',
 
   'policy.basic': 'Actions de base',

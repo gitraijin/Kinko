@@ -37,6 +37,12 @@ export const ru: Record<StringKey, string> = {
   'home.activity': 'Активность',
   'home.accounts': 'Аккаунты',
   'home.settings': 'Настройки',
+  'home.connect': 'Подключить приложение',
+  'home.connectText': 'Отсканируйте QR-код приложения или вставьте его ссылку nostrconnect://. Приложениям без QR-кода дайте ссылку bunker://.',
+  'home.scan': 'Сканировать QR-код',
+  'home.paste': 'Вставить ссылку',
+  'home.newBunker': 'Создать ссылку bunker',
+  'home.noLink': 'В буфере обмена нет ссылки nostrconnect://.',
   'home.lastUsed': 'использовано {when}',
 
   'policy.basic': 'Базовые действия',

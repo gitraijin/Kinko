@@ -36,6 +36,12 @@ export const en = {
   'home.activity': 'Activity',
   'home.accounts': 'Accounts',
   'home.settings': 'Settings',
+  'home.connect': 'Connect an app',
+  'home.connectText': 'Scan the app\'s QR code or paste its nostrconnect:// link. Apps that show no QR code get a bunker:// link from you.',
+  'home.scan': 'Scan QR code',
+  'home.paste': 'Paste link',
+  'home.newBunker': 'Create bunker link',
+  'home.noLink': 'No nostrconnect:// link in the clipboard.',
   'home.lastUsed': 'used {when}',
 
   'policy.basic': 'Basic actions',

@@ -37,6 +37,12 @@ export const ja: Record<StringKey, string> = {
   'home.activity': 'アクティビティ',
   'home.accounts': 'アカウント',
   'home.settings': '設定',
+  'home.connect': 'アプリを接続',
+  'home.connectText': 'アプリのQRコードをスキャンするか、nostrconnect://リンクを貼り付けます。QRコードのないアプリにはbunker://リンクを渡します。',
+  'home.scan': 'QRコードをスキャン',
+  'home.paste': 'リンクを貼り付け',
+  'home.newBunker': 'bunkerリンクを作成',
+  'home.noLink': 'クリップボードにnostrconnect://リンクがありません。',
   'home.lastUsed': '{when}に使用',
 
   'policy.basic': '基本操作',
