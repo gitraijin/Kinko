@@ -398,14 +398,15 @@ object Bunker : RelayPool.Listener {
           Decision.ALLOW -> try {
             val out = Signer.execute(req, account)
             Store.touch(appId)
-            Store.log(appId, req.type, req.kind, "auto", Signer.detail(req))
+            // Session checks of Kinko Gate come every few minutes: not one log line each.
+            if (!Signer.isRenew(req)) Store.log(appId, req.type, req.kind, "auto", Signer.detail(req))
             reply(if (sign) out.event else out.result)
           } catch (e: Exception) {
             Store.log(appId, req.type, req.kind, "error", e.message ?: "")
             reply(null, e.message ?: "error")
           }
           Decision.REJECT -> {
-            Store.log(appId, req.type, req.kind, "auto_rejected")
+            Store.log(appId, req.type, req.kind, "auto_rejected", if (Signer.isRenew(req)) Signer.detail(req) else "")
             reply(null, "rejected")
           }
           Decision.ASK -> {

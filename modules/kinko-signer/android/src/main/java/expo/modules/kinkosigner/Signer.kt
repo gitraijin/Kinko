@@ -194,10 +194,15 @@ object Signer {
 
   fun decide(req: SignRequest): Decision {
     if (appContext?.let(::killSwitch) == true) return Decision.REJECT
-    val account = account(req) ?: return Decision.ASK
-    val app = Store.app(Store.appId(req.appKey, account.pubkey)) ?: return Decision.ASK
+    val unknown = if (isRenew(req)) Decision.REJECT else Decision.ASK
+    val account = account(req) ?: return unknown
+    val app = Store.app(Store.appId(req.appKey, account.pubkey)) ?: return unknown
     if (req.type == GET_PUBLIC_KEY) return Decision.ALLOW
-    Store.permission(app.id, req.type, req.kind, scope(req)?.first ?: "")?.let { return if (it.allow) Decision.ALLOW else Decision.REJECT }
+    val rule = Store.permission(app.id, req.type, req.kind, scope(req)?.first ?: "")
+    // Kinko Gate session checks never ask: they hold while the time chosen for that
+    // service runs, and are refused once it ran out or was ended.
+    if (isRenew(req)) return if (rule?.allow == true) Decision.ALLOW else Decision.REJECT
+    rule?.let { return if (it.allow) Decision.ALLOW else Decision.REJECT }
     // Relay logins (NIP-42) for relays the user trusts: signed for every app.
     if (req.type == SIGN_EVENT && req.kind == 22242 && appContext?.let { KinkoPrefs.isWhitelistedAuth(it, req.content) } == true) return Decision.ALLOW
     if (app.policy == "basic" && isBasic(req.type, req.kind)) return Decision.ALLOW
@@ -211,7 +216,7 @@ object Signer {
     fun other() = requireNotNull(req.pubkey) { "Missing pubkey" }
     return when (req.type) {
       GET_PUBLIC_KEY -> SignOutput(account.pubkey)
-      SIGN_EVENT -> NostrCrypto.signEvent(req.content, secret).let { SignOutput(it.sig, it.json) }
+      SIGN_EVENT -> NostrCrypto.signEvent(withGateExpiry(req, account), secret).let { SignOutput(it.sig, it.json) }
       NIP04_ENCRYPT -> SignOutput(NostrCrypto.nip04Encrypt(req.content, secret, other()))
       NIP04_DECRYPT -> SignOutput(NostrCrypto.nip04Decrypt(req.content, secret, other()))
       NIP44_ENCRYPT -> SignOutput(NostrCrypto.nip44Encrypt(req.content, secret, other()))
@@ -242,6 +247,32 @@ object Signer {
         "login:$target" to listOf(map["service"].orEmpty().ifEmpty { target }, machine).filter { it.isNotEmpty() }.joinToString(" · ")
       }
     } catch (e: Exception) { null }
+  }
+
+  /** A Kinko Gate session check ("is the login still allowed?"), not a new login. */
+  fun isRenew(req: SignRequest): Boolean = scope(req) != null && tag(req, "action") == "renew"
+
+  private fun tag(req: SignRequest, name: String): String? = try {
+    val tags = JSONObject(req.content).optJSONArray("tags")
+    (0 until (tags?.length() ?: 0)).mapNotNull { tags!!.optJSONArray(it) }.firstOrNull { it.length() > 1 && it.optString(0) == name }?.optString(1)
+  } catch (e: Exception) { null }
+
+  /**
+   * A Kinko Gate approval under a timed rule ("allow for 1 hour") tells the gate
+   * when that time ends: ["expires", "<unix seconds>"] appended to the tags. The
+   * gate ends the browser session then, and asks again to learn about "+1 h".
+   */
+  private fun withGateExpiry(req: SignRequest, account: Vault.Account): String {
+    val scope = scope(req)?.first ?: return req.content
+    val app = Store.app(Store.appId(req.appKey, account.pubkey)) ?: return req.content
+    val rule = Store.permission(app.id, req.type, req.kind, scope) ?: return req.content
+    if (!rule.allow || rule.until <= 0L || rule.scope != scope) return req.content
+    return try {
+      val ev = JSONObject(req.content)
+      val tags = ev.optJSONArray("tags") ?: JSONArray()
+      tags.put(JSONArray().put("expires").put((rule.until / 1000).toString()))
+      ev.put("tags", tags).toString()
+    } catch (e: Exception) { req.content }
   }
 
   /** Short text for the log: the event kind or nothing. */

@@ -124,8 +124,9 @@ object Session {
           for ((type, kind) in grants) if (kind != 21027) Store.setPermission(app.id, type, kind, true, 0)
         }
         try {
-          val output = Signer.execute(req, account)
+          // The rule first: a Kinko Gate approval carries the end of the chosen time.
           if (req.type != Signer.GET_PUBLIC_KEY) rememberRule(app.id, req, true, remember, until)
+          val output = Signer.execute(req, account)
           Store.touch(app.id)
           Store.log(app.id, req.type, req.kind, "approved", Signer.detail(req))
           if (req.bunker != null) Bunker.answer(req, output, null)
