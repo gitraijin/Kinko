@@ -5,7 +5,7 @@
  */
 import ExpoSecureStore from 'expo-secure-store/build/ExpoSecureStore';
 
-import type { Account, BunkerState, ConnectedApp, LogEntry, Permission } from './index';
+import type { Account, ActiveSession, BunkerState, ConnectedApp, LogEntry, Permission } from './index';
 
 // SecureStore has no web version: keep settings (theme, language) in localStorage.
 const store = ExpoSecureStore as Record<string, unknown>;
@@ -54,6 +54,8 @@ const apps: ConnectedApp[] = [
   app('a3', 'com.raijin.fujin', 'Fujin Air', 'basic', 41),
   app('a4', 'nip46:raijinnews', 'RaijinNews', 'manual', 180, relays.slice(0, 1)),
   app('a5', 'com.oxchat.nostr', '0xchat', 'manual', 60 * 26),
+  app('a6', 'nip46:kinko-gate-1', 'Kinko Gate', 'manual', 8, relays.slice(0, 1)),
+  { ...app('a7', 'nip46:kinko-gate-2', 'Kinko Gate', 'manual', 60 * 3, relays.slice(0, 1)), pubkey: accounts[1].pubkey },
 ];
 
 const log: LogEntry[] = [
@@ -88,11 +90,18 @@ const permissions: Permission[] = [
   { type: 'sign_event', kind: 3, allow: false, until: 0 },
 ];
 
+const sessions: ActiveSession[] = [
+  { appId: 'a6', type: 'sign_event', kind: 21027, allow: true, until: now + 47 * min },
+  { appId: 'a5', type: 'nip04_decrypt', kind: -1, allow: true, until: now + 20 * 60 * min },
+];
+
 const impl: Record<string, (...args: never[]) => unknown> = {
   getAccounts: async () => accounts,
   getApps: async () => apps,
   getApp: async (id: string) => apps.find((a) => a.id === id) ?? null,
-  getPermissions: async () => permissions,
+  getPermissions: async (appId: string) => [...permissions, ...sessions.filter((x) => x.appId === appId)],
+  getActiveSessions: async () => sessions,
+  deleteAllApps: async () => apps.splice(0).length,
   getLog: async (appId: string | null, limit: number) => log.filter((e) => !appId || e.appId === appId).slice(0, limit),
   basicKinds: () => [1, 4, 5, 6, 7, 9, 11, 14, 16, 1111, 9734, 9735, 22242, 24133, 30023],
   getAppInfo: async () => null,

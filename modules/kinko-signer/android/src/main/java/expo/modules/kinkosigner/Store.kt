@@ -139,6 +139,13 @@ object Store {
 
   @Synchronized fun permissions(appId: String): List<Permission> = permissionList().filter { it.appId == appId }
 
+  /** Choices that run out (an hour, a day) and have not yet: the active sessions. */
+  @Synchronized fun activeSessions(): List<Permission> {
+    val now = System.currentTimeMillis()
+    val ids = appList().map { it.id }.toSet()
+    return permissionList().filter { it.until > now && it.appId in ids }.sortedBy { it.until }
+  }
+
   /** The rule for (type, kind), else for (type, any kind); expired rules are ignored. */
   @Synchronized
   fun permission(appId: String, type: String, kind: Int): Permission? {

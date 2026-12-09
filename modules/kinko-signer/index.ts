@@ -31,6 +31,9 @@ export type ConnectedApp = {
 /** kind -1 = every kind / not applicable; until 0 = forever. */
 export type Permission = { type: SignType; kind: number; allow: boolean; until: number };
 
+/** A remembered choice that runs out (an hour, a day): an active session. */
+export type ActiveSession = Permission & { appId: string };
+
 export type LogResult = 'approved' | 'rejected' | 'auto' | 'auto_rejected' | 'error';
 export type LogEntry = { time: number; appId: string; type: SignType; kind: number; result: LogResult; detail: string };
 
@@ -108,6 +111,9 @@ declare class KinkoSignerModule extends NativeModule<Events> {
   getApp(id: string): Promise<ConnectedApp | null>;
   updateApp(id: string, name: string | null, policy: Policy | null): Promise<void>;
   deleteApp(id: string): Promise<void>;
+  /** Disconnects every app (bunker clients too); returns how many. */
+  deleteAllApps(): Promise<number>;
+  getActiveSessions(): Promise<ActiveSession[]>;
   getPermissions(appId: string): Promise<Permission[]>;
   setPermission(appId: string, type: SignType, kind: number, allow: boolean, until: number): Promise<void>;
   deletePermission(appId: string, type: SignType, kind: number): Promise<void>;

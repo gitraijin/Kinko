@@ -189,6 +189,24 @@ class KinkoSignerModule : Module() {
       Store.removeApp(id)
     }
 
+    AsyncFunction("deleteAllApps") {
+      ready()
+      Bunker.init(context)
+      val all = Store.apps()
+      for (a in all) {
+        if (a.key.startsWith("nip46:")) Bunker.removeClient(a.key, a.pubkey)
+        Store.removeApp(a.id)
+      }
+      all.size
+    }
+
+    AsyncFunction("getActiveSessions") {
+      ready()
+      Store.activeSessions().map {
+        mapOf("appId" to it.appId, "type" to it.type, "kind" to it.kind, "allow" to it.allow, "until" to it.until.toDouble())
+      }
+    }
+
     AsyncFunction("getPermissions") { appId: String ->
       ready()
       Store.permissions(appId).map {

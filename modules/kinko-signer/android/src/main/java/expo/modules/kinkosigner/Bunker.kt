@@ -294,6 +294,23 @@ object Bunker : RelayPool.Listener {
     }
   }
 
+  /** A Kinko Gate approval names its gate ("gate" tag): keep the app name in step with it. */
+  private fun renameFromGate(appId: String, content: String) {
+    try {
+      val ev = JSONObject(content)
+      if (ev.optInt("kind") != 21027) return
+      val tags = ev.optJSONArray("tags") ?: return
+      for (i in 0 until tags.length()) {
+        val t = tags.optJSONArray(i) ?: continue
+        if (t.optString(0) != "gate") continue
+        val name = t.optString(1).trim().take(60)
+        val app = Store.app(appId) ?: return
+        if (name.isNotEmpty() && app.name != name) Store.updateApp(appId, name = name)
+        return
+      }
+    } catch (_: Exception) {}
+  }
+
   private fun handle(relay: String, event: JSONObject) {
     if (event.optInt("kind") != KIND) return
     val id = event.optString("id")
@@ -358,6 +375,7 @@ object Bunker : RelayPool.Listener {
       "sign_event", "nip04_encrypt", "nip04_decrypt", "nip44_encrypt", "nip44_decrypt" -> {
         if (known == null) return reply(null, "unauthorized")
         val sign = method == "sign_event"
+        if (sign) renameFromGate(Store.appId("nip46:$from", account.pubkey), params.optString(0))
         val req = SignRequest(
           id = UUID.randomUUID().toString(),
           clientId = rpcId,
