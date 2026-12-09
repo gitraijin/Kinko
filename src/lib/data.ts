@@ -1,21 +1,29 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
+type Loaded<T> = { data: T | undefined; reload: () => Promise<void>; error: string | null };
+
 /** Loads native data when the screen gains focus (and on reload()). */
 /** `key`: reload when it changes (e.g. the route parameter). */
-export function useLoad<T>(load: () => Promise<T>, key = ''): { data: T | undefined; reload: () => void; error: string | null } {
+export function useLoad<T>(load: () => Promise<T>, key = ''): Loaded<T> {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string | null>(null);
-  const run = useCallback(() => {
-    load()
-      .then((v) => {
-        setData(v);
-        setError(null);
-      })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+  const run = useCallback(
+    () =>
+      load()
+        .then((v) => {
+          setData(v);
+          setError(null);
+        })
+        .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  useFocusEffect(run);
+    [key],
+  );
+  useFocusEffect(
+    useCallback(() => {
+      run();
+    }, [run]),
+  );
   return { data, reload: run, error };
 }
 

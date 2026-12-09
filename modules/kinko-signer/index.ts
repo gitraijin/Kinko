@@ -29,7 +29,11 @@ export type ConnectedApp = {
 };
 
 /** kind -1 = every kind / not applicable; until 0 = forever. */
-export type Permission = { type: SignType; kind: number; allow: boolean; until: number };
+/**
+ * scope "" = the whole kind; otherwise one target (a Kinko Gate service or SSH
+ * login), and label says which ("Grafana · monitor01", "SSH raider@mgmt01").
+ */
+export type Permission = { type: SignType; kind: number; allow: boolean; until: number; scope: string; label: string };
 
 /** A remembered choice that runs out (an hour, a day): an active session. */
 export type ActiveSession = Permission & { appId: string };
@@ -115,8 +119,8 @@ declare class KinkoSignerModule extends NativeModule<Events> {
   deleteAllApps(): Promise<number>;
   getActiveSessions(): Promise<ActiveSession[]>;
   getPermissions(appId: string): Promise<Permission[]>;
-  setPermission(appId: string, type: SignType, kind: number, allow: boolean, until: number): Promise<void>;
-  deletePermission(appId: string, type: SignType, kind: number): Promise<void>;
+  setPermission(appId: string, type: SignType, kind: number, allow: boolean, until: number, scope: string): Promise<void>;
+  deletePermission(appId: string, type: SignType, kind: number, scope: string): Promise<void>;
   getLog(appId: string | null, limit: number): Promise<LogEntry[]>;
   clearLog(appId: string | null): Promise<void>;
   basicKinds(): number[];

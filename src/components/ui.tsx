@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Switch,
@@ -23,13 +24,45 @@ import { BrandMark } from './BrandMark';
 
 /* Kumo: filled surfaces, no outlines, pills, Space Grotesk. */
 
-export function Screen({ children, scroll = true, footer }: { children: ReactNode; scroll?: boolean; footer?: ReactNode }) {
+export function Screen({
+  children,
+  scroll = true,
+  footer,
+  onRefresh,
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  footer?: ReactNode;
+  /** Pull down to reload. */
+  onRefresh?: () => Promise<unknown>;
+}) {
   const s = useStyles();
+  const { colors } = useTheme();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = onRefresh
+    ? () => {
+        setRefreshing(true);
+        onRefresh().finally(() => setRefreshing(false));
+      }
+    : undefined;
   return (
     <SafeAreaView style={s.screen} edges={['top', 'bottom']}>
       <KeyboardAvoidingView style={s.fill} behavior="padding">
         {scroll ? (
-          <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={s.content}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={
+              refresh ? (
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={refresh}
+                  tintColor={colors.primary}
+                  colors={[colors.primary]}
+                  progressBackgroundColor={colors.surface}
+                />
+              ) : undefined
+            }>
             {children}
           </ScrollView>
         ) : (
@@ -49,7 +82,10 @@ export function Header({ title, back = true, right }: { title: string; back?: bo
   return (
     <View style={s.header}>
       {back ? (
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={12} accessibilityLabel={t('common.back')}>
+        <Pressable
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          hitSlop={12}
+          accessibilityLabel={t('common.back')}>
           <Text style={s.headerBack}>‹</Text>
         </Pressable>
       ) : null}
@@ -85,8 +121,10 @@ export function Row({
   right,
   onPress,
   danger = false,
+  titleLines = 1,
 }: {
   left?: ReactNode;
+  titleLines?: number;
   title: string;
   subtitle?: string;
   right?: ReactNode;
@@ -99,7 +137,7 @@ export function Row({
     <>
       {left}
       <View style={s.rowText}>
-        <Text style={[s.rowTitle, danger && { color: colors.danger }]} numberOfLines={1}>
+        <Text style={[s.rowTitle, danger && { color: colors.danger }]} numberOfLines={titleLines}>
           {title}
         </Text>
         {subtitle ? (
@@ -120,7 +158,17 @@ export function Row({
   );
 }
 
-export function ToggleRow({ title, subtitle, value, onChange }: { title: string; subtitle?: string; value: boolean; onChange: (v: boolean) => void }) {
+export function ToggleRow({
+  title,
+  subtitle,
+  value,
+  onChange,
+}: {
+  title: string;
+  subtitle?: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
   const { colors } = useTheme();
   return (
     <Row
@@ -345,7 +393,14 @@ const useStyles = makeStyles((c) =>
     badge: { borderRadius: shape.pill, paddingHorizontal: 10, paddingVertical: 3 },
     badgeText: { fontFamily: fonts.bold, fontSize: 12 },
 
-    button: { borderRadius: shape.pill, paddingVertical: 12, paddingHorizontal: space.md, alignItems: 'center', justifyContent: 'center', minHeight: 52 },
+    button: {
+      borderRadius: shape.pill,
+      paddingVertical: 12,
+      paddingHorizontal: space.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 52,
+    },
     buttonLabel: { fontFamily: fonts.bold, fontSize: 16, textAlign: 'center' },
 
     input: {

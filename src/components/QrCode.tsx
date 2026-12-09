@@ -21,7 +21,8 @@ function roundRect(x: number, y: number, w: number, h: number, r: number): strin
 const dot = (x: number, y: number, r: number) =>
   `M${f(x + 0.5 - r)} ${f(y + 0.5)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0z`;
 
-const finder = (x: number, y: number) => roundRect(x, y, 7, 7, 2.6) + roundRect(x + 1, y + 1, 5, 5, 1.8) + roundRect(x + 2, y + 2, 3, 3, 1.5);
+const finder = (x: number, y: number) =>
+  roundRect(x, y, 7, 7, 2.6) + roundRect(x + 1, y + 1, 5, 5, 1.8) + roundRect(x + 2, y + 2, 3, 3, 1.5);
 
 /** Dotted QR code, dark on white, with the Kinko mark in a round hole. */
 export function QrCode({ value, size = 240 }: { value: string; size?: number }) {

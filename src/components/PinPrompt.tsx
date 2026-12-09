@@ -124,7 +124,11 @@ export function PinPrompt() {
 function Key({ label, onPress, disabled, small }: { label: string; onPress: () => void; disabled?: boolean; small?: boolean }) {
   const s = useStyles();
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [s.key, s.keyBg, pressed && s.pressed, disabled && s.disabled]} accessibilityLabel={label}>
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [s.key, s.keyBg, pressed && s.pressed, disabled && s.disabled]}
+      accessibilityLabel={label}>
       <Txt style={[s.keyText, small && s.keySmall]}>{label}</Txt>
     </Pressable>
   );

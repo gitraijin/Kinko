@@ -59,6 +59,14 @@ const apps: ConnectedApp[] = [
 ];
 
 const log: LogEntry[] = [
+  {
+    time: now - 1 * min,
+    appId: 'a6',
+    type: 'sign_event',
+    kind: 21027,
+    result: 'approved',
+    detail: 'Grafana – monitor.raijinhub.com (monitor01) – login from 100.93.249.60',
+  },
   { time: now - 2 * min, appId: 'a1', type: 'sign_event', kind: 7, result: 'auto', detail: '' },
   { time: now - 3 * min, appId: 'a1', type: 'sign_event', kind: 1, result: 'auto', detail: '' },
   { time: now - 5 * min, appId: 'a2', type: 'sign_event', kind: 1, result: 'auto', detail: '' },
@@ -86,13 +94,30 @@ const bunker: BunkerState = {
 };
 
 const permissions: Permission[] = [
-  { type: 'sign_event', kind: 0, allow: true, until: 0 },
-  { type: 'sign_event', kind: 3, allow: false, until: 0 },
+  { type: 'sign_event', kind: 0, allow: true, until: 0, scope: '', label: '' },
+  { type: 'sign_event', kind: 3, allow: false, until: 0, scope: '', label: '' },
 ];
 
 const sessions: ActiveSession[] = [
-  { appId: 'a6', type: 'sign_event', kind: 21027, allow: true, until: now + 47 * min },
-  { appId: 'a5', type: 'nip04_decrypt', kind: -1, allow: true, until: now + 20 * 60 * min },
+  {
+    appId: 'a6',
+    type: 'sign_event',
+    kind: 21027,
+    allow: true,
+    until: now + 4 * min,
+    scope: 'login:monitor.raijinhub.com',
+    label: 'Grafana · monitor01',
+  },
+  {
+    appId: 'a6',
+    type: 'sign_event',
+    kind: 21027,
+    allow: true,
+    until: now + 47 * min,
+    scope: 'ssh:mgmt01:raider',
+    label: 'SSH raider@mgmt01',
+  },
+  { appId: 'a5', type: 'nip04_decrypt', kind: -1, allow: true, until: now + 20 * 60 * min, scope: '', label: '' },
 ];
 
 const impl: Record<string, (...args: never[]) => unknown> = {

@@ -197,7 +197,7 @@ object Signer {
     val account = account(req) ?: return Decision.ASK
     val app = Store.app(Store.appId(req.appKey, account.pubkey)) ?: return Decision.ASK
     if (req.type == GET_PUBLIC_KEY) return Decision.ALLOW
-    Store.permission(app.id, req.type, req.kind)?.let { return if (it.allow) Decision.ALLOW else Decision.REJECT }
+    Store.permission(app.id, req.type, req.kind, scope(req)?.first ?: "")?.let { return if (it.allow) Decision.ALLOW else Decision.REJECT }
     // Relay logins (NIP-42) for relays the user trusts: signed for every app.
     if (req.type == SIGN_EVENT && req.kind == 22242 && appContext?.let { KinkoPrefs.isWhitelistedAuth(it, req.content) } == true) return Decision.ALLOW
     if (app.policy == "basic" && isBasic(req.type, req.kind)) return Decision.ALLOW
@@ -219,6 +219,29 @@ object Signer {
       DECRYPT_ZAP_EVENT -> SignOutput(NostrCrypto.decryptZapEvent(req.content, secret))
       else -> throw IllegalArgumentException("Unknown type ${req.type}")
     }
+  }
+
+  /**
+   * A Kinko Gate approval (kind 21027 with a "gate" tag) is about one target:
+   * ("login:<host>", "Grafana · monitor01") or ("ssh:<machine>:<login>",
+   * "SSH raider@mgmt01"). Remembered choices hold for that target only.
+   */
+  fun scope(req: SignRequest): Pair<String, String>? {
+    if (req.type != SIGN_EVENT || req.kind != 21027) return null
+    return try {
+      val tags = JSONObject(req.content).optJSONArray("tags") ?: return null
+      val map = HashMap<String, String>()
+      for (i in 0 until tags.length()) tags.optJSONArray(i)?.let { if (it.length() > 1 && it.optString(0) !in map) map[it.optString(0)] = it.optString(1) }
+      if (map["gate"].isNullOrEmpty()) return null
+      val target = map["target"].orEmpty()
+      val machine = map["machine"].orEmpty()
+      if (map["action"] == "ssh") {
+        val login = map["login"].orEmpty()
+        "ssh:${machine.ifEmpty { target }}:$login" to "SSH $login@${machine.ifEmpty { target }}"
+      } else {
+        "login:$target" to listOf(map["service"].orEmpty().ifEmpty { target }, machine).filter { it.isNotEmpty() }.joinToString(" · ")
+      }
+    } catch (e: Exception) { null }
   }
 
   /** Short text for the log: the event kind or nothing. */

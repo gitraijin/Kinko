@@ -196,7 +196,8 @@ object Bunker : RelayPool.Listener {
       save()
     }
     val appRecord = Store.connect(key, account, name, policy)
-    for ((type, kind) in grants) Store.setPermission(appRecord.id, type, kind, true, 0)
+    // Kinko Gate approvals (21027) always ask: they are remembered per service only.
+    for ((type, kind) in grants) if (kind != 21027) Store.setPermission(appRecord.id, type, kind, true, 0)
     Store.log(appRecord.id, Signer.GET_PUBLIC_KEY, -1, "approved", "nostrconnect")
     ensureRunning()
     refresh()

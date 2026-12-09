@@ -7,18 +7,19 @@ import { BrandMark } from '@/components/BrandMark';
 import { Badge, Button, Card, Chips, Dim, ErrorText, Label, Row, Screen, Segmented, Title, ToggleRow, Txt } from '@/components/ui';
 import { authenticate } from '@/lib/auth';
 import { errorText } from '@/lib/data';
+import { REMEMBER_FOR, durationLabel } from '@/lib/durations';
 import { kindName, requestLabel, SENSITIVE_KINDS, shortKey } from '@/lib/format';
 import type { StringKey } from '@/i18n';
 import { usePreferences } from '@/lib/preferences';
 import { type Account, onPendingChanged, type PendingRequest, type Policy, type Remember, signer } from '@signer';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
 
-type RememberChoice = 'once' | 'hour' | 'day' | 'always';
+/** 'once', 'always', or how long in milliseconds ("3600000"). */
+type RememberChoice = string;
 
 function rememberOptions(choice: RememberChoice): { remember: Remember; until: number } {
-  if (choice === 'hour') return { remember: 'until', until: Date.now() + 3_600_000 };
-  if (choice === 'day') return { remember: 'until', until: Date.now() + 86_400_000 };
-  return { remember: choice === 'always' ? 'always' : 'once', until: 0 };
+  if (choice === 'once' || choice === 'always') return { remember: choice, until: 0 };
+  return { remember: 'until', until: Date.now() + Number(choice) };
 }
 
 /**
@@ -101,11 +102,23 @@ function NoAccount({ requests }: { requests: PendingRequest[] }) {
           <Button
             label={t('sign.openKinko')}
             onPress={async () => {
-              await signer().reject(requests.map((r) => r.id), {});
+              await signer().reject(
+                requests.map((r) => r.id),
+                {},
+              );
               Linking.openURL('kinko://').catch(() => {});
             }}
           />
-          <Button label={t('sign.reject')} variant="danger" onPress={() => signer().reject(requests.map((r) => r.id), {})} />
+          <Button
+            label={t('sign.reject')}
+            variant="danger"
+            onPress={() =>
+              signer().reject(
+                requests.map((r) => r.id),
+                {},
+              )
+            }
+          />
         </>
       }>
       <View style={s.center}>
@@ -211,8 +224,7 @@ function RememberPicker({ value, onChange }: { value: RememberChoice; onChange: 
       <Chips<RememberChoice>
         options={[
           { value: 'once', label: t('sign.rememberOnce') },
-          { value: 'hour', label: t('sign.rememberHour') },
-          { value: 'day', label: t('sign.rememberDay') },
+          ...REMEMBER_FOR.map((ms) => ({ value: String(ms), label: durationLabel(t, ms) })),
           { value: 'always', label: t('sign.rememberAlways') },
         ]}
         value={value}
@@ -302,7 +314,12 @@ function Batch({ requests, accounts, more }: { requests: PendingRequest[]; accou
           account={accounts.find((a) => a.pubkey === r.account)}
           actions={
             <View style={{ flexDirection: 'row', gap: space.sm }}>
-              <Button label={t('sign.reject')} variant="danger" style={{ flex: 1 }} onPress={() => run(() => signer().reject([r.id], rememberOptions(remember)))} />
+              <Button
+                label={t('sign.reject')}
+                variant="danger"
+                style={{ flex: 1 }}
+                onPress={() => run(() => signer().reject([r.id], rememberOptions(remember)))}
+              />
               <Button label={t('sign.approve')} variant="secondary" style={{ flex: 1 }} onPress={() => approve([r.id])} />
             </View>
           }

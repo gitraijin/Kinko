@@ -36,7 +36,10 @@ export const PIN_MAX = 8;
 
 function randomHex(bytes: number): string {
   let out = '';
-  for (let i = 0; i < bytes; i++) out += Math.floor(Math.random() * 256).toString(16).padStart(2, '0');
+  for (let i = 0; i < bytes; i++)
+    out += Math.floor(Math.random() * 256)
+      .toString(16)
+      .padStart(2, '0');
   // Math.random is enough for a salt: it only has to differ, not be secret.
   return out;
 }

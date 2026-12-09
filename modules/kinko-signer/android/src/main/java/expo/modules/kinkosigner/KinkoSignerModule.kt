@@ -203,25 +203,25 @@ class KinkoSignerModule : Module() {
     AsyncFunction("getActiveSessions") {
       ready()
       Store.activeSessions().map {
-        mapOf("appId" to it.appId, "type" to it.type, "kind" to it.kind, "allow" to it.allow, "until" to it.until.toDouble())
+        mapOf("appId" to it.appId, "type" to it.type, "kind" to it.kind, "allow" to it.allow, "until" to it.until.toDouble(), "scope" to it.scope, "label" to it.label)
       }
     }
 
     AsyncFunction("getPermissions") { appId: String ->
       ready()
       Store.permissions(appId).map {
-        mapOf("type" to it.type, "kind" to it.kind, "allow" to it.allow, "until" to it.until.toDouble())
+        mapOf("type" to it.type, "kind" to it.kind, "allow" to it.allow, "until" to it.until.toDouble(), "scope" to it.scope, "label" to it.label)
       }
     }
 
-    AsyncFunction("setPermission") { appId: String, type: String, kind: Int, allow: Boolean, until: Double ->
+    AsyncFunction("setPermission") { appId: String, type: String, kind: Int, allow: Boolean, until: Double, scope: String ->
       ready()
-      Store.setPermission(appId, type, kind, allow, until.toLong())
+      Store.setPermission(appId, type, kind, allow, until.toLong(), scope)
     }
 
-    AsyncFunction("deletePermission") { appId: String, type: String, kind: Int ->
+    AsyncFunction("deletePermission") { appId: String, type: String, kind: Int, scope: String ->
       ready()
-      Store.removePermission(appId, type, kind)
+      Store.removePermission(appId, type, kind, scope)
     }
 
     AsyncFunction("getLog") { appId: String?, limit: Int ->

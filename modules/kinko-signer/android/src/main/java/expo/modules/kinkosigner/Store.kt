@@ -22,8 +22,12 @@ object Store {
     val lastUsed: Long,
   )
 
-  /** kind = -1: any kind / not applicable. until = 0: forever. */
-  data class Permission(val appId: String, val type: String, val kind: Int, val allow: Boolean, val until: Long)
+  /**
+   * kind = -1: any kind / not applicable. until = 0: forever.
+   * scope: "" for the whole kind, else one target (a Kinko Gate service or SSH
+   * login); label says what that target is ("Grafana · monitor01").
+   */
+  data class Permission(val appId: String, val type: String, val kind: Int, val allow: Boolean, val until: Long, val scope: String = "", val label: String = "")
 
   data class LogEntry(
     val time: Long,
@@ -146,25 +150,30 @@ object Store {
     return permissionList().filter { it.until > now && it.appId in ids }.sortedBy { it.until }
   }
 
-  /** The rule for (type, kind), else for (type, any kind); expired rules are ignored. */
+  /**
+   * The rule for (type, kind[, scope]), else for (type, any kind); expired rules
+   * are ignored. A scoped request (one gate service) only takes a rule for that
+   * same scope: an hour for Grafana does not let SSH through.
+   */
   @Synchronized
-  fun permission(appId: String, type: String, kind: Int): Permission? {
+  fun permission(appId: String, type: String, kind: Int, scope: String = ""): Permission? {
     val now = System.currentTimeMillis()
     val live = permissionList().filter { it.appId == appId && it.type == type && (it.until == 0L || it.until > now) }
-    return live.firstOrNull { it.kind == kind && kind != -1 } ?: live.firstOrNull { it.kind == -1 }
+    return live.firstOrNull { it.kind == kind && kind != -1 && it.scope == scope } ?: live.firstOrNull { it.kind == -1 && it.scope == "" }
   }
 
   @Synchronized
-  fun setPermission(appId: String, type: String, kind: Int, allow: Boolean, until: Long) {
+  fun setPermission(appId: String, type: String, kind: Int, allow: Boolean, until: Long, scope: String = "", label: String = "") {
     val list = permissionList()
-    list.removeAll { it.appId == appId && it.type == type && it.kind == kind }
-    list.add(Permission(appId, type, kind, allow, until))
+    val old = list.firstOrNull { it.appId == appId && it.type == type && it.kind == kind && it.scope == scope }
+    list.removeAll { it.appId == appId && it.type == type && it.kind == kind && it.scope == scope }
+    list.add(Permission(appId, type, kind, allow, until, scope, label.ifEmpty { old?.label ?: "" }))
     savePermissions()
   }
 
   @Synchronized
-  fun removePermission(appId: String, type: String, kind: Int) {
-    permissionList().removeAll { it.appId == appId && it.type == type && it.kind == kind }
+  fun removePermission(appId: String, type: String, kind: Int, scope: String = "") {
+    permissionList().removeAll { it.appId == appId && it.type == type && it.kind == kind && it.scope == scope }
     savePermissions()
   }
 
@@ -200,7 +209,7 @@ object Store {
     })
     .put("permissions", JSONArray().apply {
       permissionList().forEach {
-        put(JSONObject().put("appId", it.appId).put("type", it.type).put("kind", it.kind).put("allow", it.allow).put("until", it.until))
+        put(JSONObject().put("appId", it.appId).put("type", it.type).put("kind", it.kind).put("allow", it.allow).put("until", it.until).put("scope", it.scope).put("label", it.label))
       }
     })
 
@@ -229,7 +238,7 @@ object Store {
       val o = rules.getJSONObject(i)
       val appId = o.getString("appId")
       if (appId !in restored) continue
-      perms.add(Permission(appId, o.getString("type"), o.getInt("kind"), o.getBoolean("allow"), o.optLong("until")))
+      perms.add(Permission(appId, o.getString("type"), o.getInt("kind"), o.getBoolean("allow"), o.optLong("until"), o.optString("scope"), o.optString("label")))
     }
     saveApps()
     savePermissions()
@@ -248,7 +257,7 @@ object Store {
   private fun permissionList(): MutableList<Permission> = permissions ?: read("permissions.json").let { json ->
     (0 until json.length()).map { i ->
       val o = json.getJSONObject(i)
-      Permission(o.getString("appId"), o.getString("type"), o.getInt("kind"), o.getBoolean("allow"), o.getLong("until"))
+      Permission(o.getString("appId"), o.getString("type"), o.getInt("kind"), o.getBoolean("allow"), o.getLong("until"), o.optString("scope"), o.optString("label"))
     }.toMutableList().also { permissions = it }
   }
 
@@ -269,7 +278,7 @@ object Store {
 
   private fun savePermissions() = write("permissions.json", JSONArray().apply {
     permissionList().forEach {
-      put(JSONObject().put("appId", it.appId).put("type", it.type).put("kind", it.kind).put("allow", it.allow).put("until", it.until))
+      put(JSONObject().put("appId", it.appId).put("type", it.type).put("kind", it.kind).put("allow", it.allow).put("until", it.until).put("scope", it.scope).put("label", it.label))
     }
   })
 

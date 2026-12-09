@@ -121,7 +121,7 @@ object Session {
           Store.connect(req.appKey, account.pubkey, req.appName, policy ?: existing?.policy ?: "manual")
         } else existing
         if (req.type == Signer.GET_PUBLIC_KEY) {
-          for ((type, kind) in grants) Store.setPermission(app.id, type, kind, true, 0)
+          for ((type, kind) in grants) if (kind != 21027) Store.setPermission(app.id, type, kind, true, 0)
         }
         try {
           val output = Signer.execute(req, account)
@@ -176,9 +176,10 @@ object Session {
   }
 
   private fun rememberRule(appId: String, req: SignRequest, allow: Boolean, remember: String, until: Long) {
+    val (scope, label) = Signer.scope(req) ?: ("" to "")
     when (remember) {
-      "always" -> Store.setPermission(appId, req.type, req.kind, allow, 0)
-      "until" -> if (until > System.currentTimeMillis()) Store.setPermission(appId, req.type, req.kind, allow, until)
+      "always" -> Store.setPermission(appId, req.type, req.kind, allow, 0, scope, label)
+      "until" -> if (until > System.currentTimeMillis()) Store.setPermission(appId, req.type, req.kind, allow, until, scope, label)
     }
   }
 
