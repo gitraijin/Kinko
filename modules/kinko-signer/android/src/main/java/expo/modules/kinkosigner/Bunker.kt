@@ -266,11 +266,21 @@ object Bunker : RelayPool.Listener {
 
   override fun onAuth(relay: String, challenge: String) {
     executor.execute {
-      val account = synchronized(this) { clients.firstOrNull()?.pubkey ?: invites.firstOrNull()?.pubkey }
-        ?.let(Vault::account) ?: Vault.accounts().firstOrNull() ?: return@execute
+      // Log in (NIP-42) with every account that has an app on this relay, not just the
+      // first app's account: a private relay may admit only the account paired there.
+      val url = normalizeRelay(relay)
+      val pubkeys = synchronized(this) {
+        val onRelay = clients.filter { c -> c.relays.any { normalizeRelay(it) == url } }.map { it.pubkey }
+        // Open invites wait on the bunker relays. Accounts without an app here stay unnamed.
+        val bunker = if (relays.any { normalizeRelay(it) == url }) invites.map { it.pubkey } else emptyList()
+        (onRelay + bunker).distinct().ifEmpty { listOfNotNull(clients.firstOrNull()?.pubkey ?: invites.firstOrNull()?.pubkey) }
+      }
+      val accounts = pubkeys.mapNotNull(Vault::account).ifEmpty { listOfNotNull(Vault.accounts().firstOrNull()) }
       val tags = JSONArray().put(JSONArray().put("relay").put(relay)).put(JSONArray().put("challenge").put(challenge))
-      val ev = JSONObject().put("kind", 22242).put("content", "").put("tags", tags)
-      pool?.auth(relay, NostrCrypto.signEvent(ev.toString(), account.secret).json)
+      for (account in accounts) {
+        val ev = JSONObject().put("kind", 22242).put("content", "").put("tags", tags)
+        pool?.auth(relay, NostrCrypto.signEvent(ev.toString(), account.secret).json)
+      }
     }
   }
 
