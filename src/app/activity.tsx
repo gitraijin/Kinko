@@ -47,6 +47,11 @@ export default function Activity() {
                 <Dim numberOfLines={1} style={s.small}>
                   {requestLabel(t, e.type, e.kind)}
                 </Dim>
+                {e.detail ? (
+                  <Dim numberOfLines={1} style={s.small}>
+                    {e.detail}
+                  </Dim>
+                ) : null}
               </View>
               <View style={s.right}>
                 <ResultBadge result={e.result} />

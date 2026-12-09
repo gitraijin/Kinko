@@ -34,6 +34,8 @@ object KinkoNotifications {
     return PendingIntent.getActivity(context, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   }
 
+  private const val GATE_KIND = 21027
+
   fun request(context: Context, req: SignRequest) {
     ensureChannels(context)
     val what = when (req.type) {
@@ -42,11 +44,15 @@ object KinkoNotifications {
       Signer.NIP04_DECRYPT, Signer.NIP44_DECRYPT -> context.getString(R.string.kinko_request_decrypt)
       else -> context.getString(R.string.kinko_request_other)
     }
+    // Server logins (Kinko Gate, kind 21027) say right away what is logged in to.
+    val gateLine = if (req.type == Signer.SIGN_EVENT && req.kind == GATE_KIND) Signer.detail(req) else ""
+    val text = gateLine.ifEmpty { context.getString(R.string.kinko_request_tap) }
     val n = Notification.Builder(context, CHANNEL_REQUESTS)
       .setSmallIcon(R.drawable.ic_stat_kinko)
       .setColor(Color.parseColor(GOLD))
       .setContentTitle(context.getString(R.string.kinko_request_title, req.appName) + " " + what)
-      .setContentText(context.getString(R.string.kinko_request_tap))
+      .setContentText(text)
+      .setStyle(Notification.BigTextStyle().bigText(text))
       .setCategory(Notification.CATEGORY_MESSAGE)
       .setAutoCancel(true)
       .setContentIntent(approvalIntent(context))

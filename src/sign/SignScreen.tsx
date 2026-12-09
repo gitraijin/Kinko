@@ -8,6 +8,7 @@ import { Badge, Button, Card, Chips, Dim, ErrorText, Label, Row, Screen, Segment
 import { authenticate } from '@/lib/auth';
 import { errorText } from '@/lib/data';
 import { kindName, requestLabel, SENSITIVE_KINDS, shortKey } from '@/lib/format';
+import type { StringKey } from '@/i18n';
 import { usePreferences } from '@/lib/preferences';
 import { type Account, onPendingChanged, type PendingRequest, type Policy, type Remember, signer } from '@signer';
 import { fonts, makeStyles, space, useTheme } from '@/theme';
@@ -345,6 +346,7 @@ function RequestCard({
   const text = event ? (event.content ?? '') : plain ? request.content : '';
   const long = text.length > 280;
   const sensitive = event && SENSITIVE_KINDS.has(event.kind);
+  const gate = event ? gateRequest(event) : null;
 
   return (
     <Card>
@@ -354,7 +356,19 @@ function RequestCard({
         right={event ? <Badge label={kindName(t, event.kind)} color={sensitive ? colors.warning : colors.primary} /> : undefined}
       />
       {sensitive ? <Txt style={{ color: colors.warning }}>{t('sign.dangerous')}</Txt> : null}
-      {text ? (
+      {gate ? (
+        <View style={s.content}>
+          <Txt style={s.gateTitle}>{gate.action === 'ssh' ? t('gate.ssh') : t('gate.web')}</Txt>
+          {gate.rows.map(([key, value]) => (
+            <View key={key} style={s.gateRow}>
+              <Label style={s.gateLabel}>{t(key)}</Label>
+              <Txt selectable style={s.gateValue}>
+                {value}
+              </Txt>
+            </View>
+          ))}
+        </View>
+      ) : text ? (
         <View style={s.content}>
           <Label>{t('sign.content')}</Label>
           <Txt selectable numberOfLines={open ? undefined : 6}>
@@ -374,8 +388,28 @@ function RequestCard({
   );
 }
 
+/** A Kinko Gate approval (kind 21027): what is logged in to, from where. */
+function gateRequest(event: { kind: number; tags?: string[][] }): { action: string; rows: [StringKey, string][] } | null {
+  if (event.kind !== 21027 || !event.tags) return null;
+  const tag = (name: string) => event.tags?.find((x) => x[0] === name)?.[1] ?? '';
+  if (!tag('gate')) return null;
+  const action = tag('action');
+  const rows: [StringKey, string][] = [];
+  if (action === 'ssh') {
+    rows.push(['gate.machine', tag('machine') || tag('target')], ['gate.login', tag('login')], ['gate.key', tag('key')]);
+  } else {
+    rows.push(['gate.service', tag('service')], ['gate.address', tag('target')], ['gate.machine', tag('machine')]);
+  }
+  rows.push(['gate.from', tag('from')]);
+  return { action, rows: rows.filter(([, v]) => v) };
+}
+
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
+    gateTitle: { fontFamily: fonts.bold },
+    gateRow: { flexDirection: 'row', gap: space.sm, alignItems: 'baseline' },
+    gateLabel: { width: 96 },
+    gateValue: { flex: 1 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.lg, backgroundColor: c.bg },
     centerText: { textAlign: 'center' },
     appHeader: { alignItems: 'center', gap: space.sm, paddingTop: space.lg },

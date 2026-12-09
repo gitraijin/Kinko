@@ -20,7 +20,7 @@ export function dateTime(time: number, lang: string): string {
   return new Date(time).toLocaleString(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
-const KNOWN_KINDS = new Set([0, 1, 3, 4, 5, 6, 7, 13, 14, 16, 1111, 1984, 9734, 10000, 10002, 10050, 13194, 22242, 23194, 24133, 24242, 27235, 30023, 30078]);
+const KNOWN_KINDS = new Set([0, 1, 3, 4, 5, 6, 7, 13, 14, 16, 1111, 1984, 9734, 10000, 10002, 10050, 13194, 21027, 22242, 23194, 24133, 24242, 27235, 30023, 30078]);
 
 export function kindName(t: Translate, kind: number): string {
   if (kind < 0) return t('kind.any');
