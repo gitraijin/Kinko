@@ -9,7 +9,8 @@ export type SignType =
   | 'nip44_decrypt'
   | 'decrypt_zap_event';
 
-export type Account = { pubkey: string; npub: string; name: string; createdAt: number };
+/** hasMnemonic: the key came from NIP-06 recovery words (m/44'/1237'/0'/0/0), which Kinko keeps. */
+export type Account = { pubkey: string; npub: string; name: string; createdAt: number; hasMnemonic: boolean };
 
 export type Policy = 'basic' | 'manual';
 
@@ -102,13 +103,19 @@ type Events = { onPendingChanged: () => void; onBunkerChanged: () => void };
 
 declare class KinkoSignerModule extends NativeModule<Events> {
   getAccounts(): Promise<Account[]>;
+  /** NIP-06: 24 new words → seed → m/44'/1237'/0'/0/0. */
   createAccount(name: string): Promise<Account>;
+  /** nsec, hex or recovery words (12–24, NIP-06). */
   importAccount(secret: string, name: string): Promise<Account>;
   renameAccount(pubkey: string, name: string): Promise<void>;
   makeDefaultAccount(pubkey: string): Promise<void>;
   deleteAccount(pubkey: string): Promise<void>;
   exportNsec(pubkey: string): Promise<string>;
+  /** The recovery words, or null for a key imported without them. */
+  exportMnemonic(pubkey: string): Promise<string | null>;
   isValidSecret(secret: string): boolean;
+  /** The text is words (valid or not), not a key. */
+  isMnemonic(text: string): boolean;
   npub(pubkey: string): string;
 
   getApps(): Promise<ConnectedApp[]>;

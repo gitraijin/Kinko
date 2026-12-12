@@ -23,7 +23,8 @@ object Vault {
   private const val PREFS = "kinko.vault"
   private const val ENTRY = "accounts"
 
-  data class Account(val pubkey: String, val name: String, val secret: ByteArray, val createdAt: Long)
+  /** mnemonic: the NIP-06 recovery words the key came from, when Kinko made it or it was imported from words. */
+  data class Account(val pubkey: String, val name: String, val secret: ByteArray, val createdAt: Long, val mnemonic: String? = null)
 
   private lateinit var app: Context
   private var cache: MutableList<Account>? = null
@@ -44,12 +45,12 @@ object Vault {
   fun account(pubkey: String): Account? = accounts().firstOrNull { it.pubkey == pubkey }
 
   @Synchronized
-  fun add(secret: ByteArray, name: String): Account {
+  fun add(secret: ByteArray, name: String, mnemonic: String? = null): Account {
     require(NostrCrypto.isValidSecret(secret)) { "Invalid secret key" }
     val pubkey = NostrCrypto.publicKey(secret)
     val list = accounts().toMutableList()
     list.firstOrNull { it.pubkey == pubkey }?.let { throw IllegalStateException("This key is already in Kinko") }
-    val account = Account(pubkey, name.ifBlank { "Account ${list.size + 1}" }, secret.copyOf(), System.currentTimeMillis())
+    val account = Account(pubkey, name.ifBlank { "Account ${list.size + 1}" }, secret.copyOf(), System.currentTimeMillis(), mnemonic)
     list.add(account)
     save(list)
     return account
@@ -79,7 +80,7 @@ object Vault {
   private fun save(list: MutableList<Account>) {
     val json = JSONArray()
     for (a in list) {
-      json.put(JSONObject().put("pubkey", a.pubkey).put("name", a.name).put("secret", a.secret.toHex()).put("createdAt", a.createdAt))
+      json.put(JSONObject().put("pubkey", a.pubkey).put("name", a.name).put("secret", a.secret.toHex()).put("createdAt", a.createdAt).apply { a.mnemonic?.let { put("mnemonic", it) } })
     }
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.ENCRYPT_MODE, key())
@@ -98,7 +99,7 @@ object Vault {
     val json = JSONArray(String(cipher.doFinal(blob, 12, blob.size - 12), Charsets.UTF_8))
     return (0 until json.length()).map { i ->
       val o = json.getJSONObject(i)
-      Account(o.getString("pubkey"), o.getString("name"), o.getString("secret").hexToBytes(), o.getLong("createdAt"))
+      Account(o.getString("pubkey"), o.getString("name"), o.getString("secret").hexToBytes(), o.getLong("createdAt"), o.optString("mnemonic").ifEmpty { null })
     }.toMutableList()
   }
 

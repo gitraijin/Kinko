@@ -1,5 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
+import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useState } from 'react';
 
 import { Button, Card, Dim, ErrorText, Header, Input, Label, Screen } from '@/components/ui';
@@ -13,13 +14,15 @@ export default function Import() {
   const [secret, setSecret] = useState('');
   const [password, setPassword] = useState('');
   const encrypted = signer().isNcryptsec(secret);
+  // Recovery words are typed in the open (24 blind words are impossible); screenshots are blocked meanwhile.
+  const words = signer().isMnemonic(secret);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
     setError(null);
     if (!encrypted && !signer().isValidSecret(secret)) {
-      setError(t('import.invalid'));
+      setError(words ? t('import.badWords') : t('import.invalid'));
       return;
     }
     setBusy(true);
@@ -57,9 +60,13 @@ export default function Import() {
           value={secret}
           onChangeText={setSecret}
           placeholder={t('import.secretPlaceholder')}
-          secureTextEntry
+          secureTextEntry={!words}
+          multiline={words}
+          autoCapitalize="none"
+          autoCorrect={false}
           importantForAutofill="no"
         />
+        {words ? <NoCapture /> : null}
         <Button
           label={t('common.paste')}
           variant="ghost"
@@ -77,4 +84,9 @@ export default function Import() {
       </Card>
     </Screen>
   );
+}
+
+function NoCapture() {
+  usePreventScreenCapture();
+  return null;
 }

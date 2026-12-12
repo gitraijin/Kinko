@@ -27,6 +27,7 @@ class KinkoSignerModule : Module() {
     "npub" to NostrCrypto.npub(a.pubkey),
     "name" to a.name,
     "createdAt" to a.createdAt.toDouble(),
+    "hasMnemonic" to (a.mnemonic != null),
   )
 
   private fun app(a: Store.App) = mapOf(
@@ -127,12 +128,23 @@ class KinkoSignerModule : Module() {
 
     AsyncFunction("createAccount") { name: String ->
       ready()
-      try { account(Vault.add(NostrCrypto.newSecret(), name)) } catch (e: Exception) { fail(e) }
+      // NIP-06: 24 words → seed → m/44'/1237'/0'/0/0. The words are the backup.
+      try {
+        val words = Nip06.newMnemonic()
+        account(Vault.add(Nip06.secretFromMnemonic(words), name, words))
+      } catch (e: Exception) { fail(e) }
     }
 
     AsyncFunction("importAccount") { secret: String, name: String ->
       ready()
-      try { account(Vault.add(NostrCrypto.parseSecret(secret), name)) } catch (e: Exception) { fail(e) }
+      try {
+        if (Nip06.looksLikeMnemonic(secret)) {
+          val words = Nip06.normalize(secret)
+          account(Vault.add(Nip06.secretFromMnemonic(words), name, words))
+        } else {
+          account(Vault.add(NostrCrypto.parseSecret(secret), name))
+        }
+      } catch (e: Exception) { fail(e) }
     }
 
     AsyncFunction("renameAccount") { pubkey: String, name: String ->
@@ -160,9 +172,21 @@ class KinkoSignerModule : Module() {
       NostrCrypto.nsec(a.secret)
     }
 
-    Function("isValidSecret") { secret: String ->
-      try { NostrCrypto.parseSecret(secret); true } catch (e: Exception) { false }
+    /** The recovery words (NIP-06), or null for a key that came without them. JavaScript asks for the lock first. */
+    AsyncFunction("exportMnemonic") { pubkey: String ->
+      ready()
+      val a = Vault.account(pubkey) ?: throw CodedException("ERR_KINKO", "Unknown account", null)
+      a.mnemonic
     }
+
+    /** nsec, hex or valid recovery words. */
+    Function("isValidSecret") { secret: String ->
+      if (Nip06.looksLikeMnemonic(secret)) Nip06.isValidMnemonic(secret)
+      else try { NostrCrypto.parseSecret(secret); true } catch (e: Exception) { false }
+    }
+
+    /** The text is words, not a key (valid or not). */
+    Function("isMnemonic") { text: String -> Nip06.looksLikeMnemonic(text) }
 
     Function("npub") { pubkey: String -> NostrCrypto.npub(pubkey) }
 

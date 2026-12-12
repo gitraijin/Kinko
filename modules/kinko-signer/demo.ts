@@ -22,12 +22,14 @@ const accounts: Account[] = [
     npub: 'npub1wdgmuud28925quvd7uv83gx60778t5ja7pcsagrl4rphux648wass563df',
     name: 'Main',
     createdAt: now - 30 * 24 * 60 * min,
+    hasMnemonic: true,
   },
   {
     pubkey: '3d293ec7fd4262d975827338d0c1a2c459b607f140a40a93ec27c819affbe3b1',
     npub: 'npub1855na3lagf3djavzwvudpsdzc3vmvpl3gzjq4ylvylypntlmuwcshzrju3',
     name: 'Zaps',
     createdAt: now - 9 * 24 * 60 * min,
+    hasMnemonic: false,
   },
 ];
 const main = accounts[0].pubkey;
@@ -133,6 +135,8 @@ const impl: Record<string, (...args: never[]) => unknown> = {
   getBunker: async () => bunker,
   getPending: async () => [],
   isValidSecret: () => false,
+  isMnemonic: () => false,
+  exportMnemonic: async () => null,
   isNcryptsec: () => false,
   npub: (pubkey: string) => accounts.find((a) => a.pubkey === pubkey)?.npub ?? pubkey,
   isIgnoringBatteryOptimizations: () => true,

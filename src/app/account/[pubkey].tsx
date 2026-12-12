@@ -25,6 +25,7 @@ export default function AccountScreen() {
   }, pubkey);
   const [edited, setName] = useState<string | null>(null);
   const [nsec, setNsec] = useState<string | null>(null);
+  const [words, setWords] = useState<string | null>(null);
   const [copied, setCopied] = useState<'npub' | 'nsec' | 'ncrypt' | null>(null);
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
@@ -65,6 +66,15 @@ export default function AccountScreen() {
     }
     if ((await canAuthenticate()) && !(await authenticate(t('account.reveal')))) return;
     setNsec(await signer().exportNsec(account.pubkey));
+  };
+
+  const revealWords = async () => {
+    if (words) {
+      setWords(null);
+      return;
+    }
+    if ((await canAuthenticate()) && !(await authenticate(t('account.showWords')))) return;
+    setWords(await signer().exportMnemonic(account.pubkey));
   };
 
   const remove = () =>
@@ -113,10 +123,18 @@ export default function AccountScreen() {
         <Button label={copied === 'npub' ? t('common.copied') : t('common.copy')} variant="ghost" onPress={() => copy('npub', account.npub)} />
       </Card>
 
+      {account.hasMnemonic ? (
+        <Card label={t('account.words')}>
+          <Dim>{t('account.wordsText')}</Dim>
+          {words ? <Words value={words} /> : null}
+          <Button label={words ? t('account.hide') : t('account.showWords')} variant={fresh && !words ? 'primary' : 'secondary'} onPress={revealWords} />
+        </Card>
+      ) : null}
+
       <Card label={t('account.backup')}>
         <Dim>{t('account.backupText')}</Dim>
         {nsec ? <Secret value={nsec} /> : null}
-        <Button label={nsec ? t('account.hide') : t('account.reveal')} variant={fresh && !nsec ? 'primary' : 'secondary'} onPress={reveal} />
+        <Button label={nsec ? t('account.hide') : t('account.reveal')} variant="secondary" onPress={reveal} />
         {nsec ? <Button label={copied === 'nsec' ? t('common.copied') : t('common.copy')} variant="ghost" onPress={() => copy('nsec', nsec)} /> : null}
       </Card>
 
@@ -186,6 +204,28 @@ function Secret({ value }: { value: string }) {
   );
 }
 
+/** The recovery words, numbered in two columns; no copy button (they belong on paper). */
+function Words({ value }: { value: string }) {
+  usePreventScreenCapture();
+  const s = useStyles();
+  const list = value.split(' ');
+  const half = Math.ceil(list.length / 2);
+  return (
+    <View style={[s.secret, s.words]}>
+      {[list.slice(0, half), list.slice(half)].map((column, c) => (
+        <View key={c} style={s.flex}>
+          {column.map((word, i) => (
+            <Txt key={i} style={s.word}>
+              <Txt style={s.wordNo}>{String(c * half + i + 1).padStart(2, ' ')}  </Txt>
+              {word}
+            </Txt>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     qr: { alignItems: 'center', paddingVertical: space.sm },
@@ -194,5 +234,8 @@ const useStyles = makeStyles((c) =>
     strong: { fontFamily: fonts.bold, fontSize: 17 },
     profile: { flexDirection: 'row', alignItems: 'center', gap: space.md },
     flex: { flex: 1 },
+    words: { flexDirection: 'row', gap: space.md },
+    word: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 28, color: c.warning },
+    wordNo: { fontFamily: fonts.medium, fontSize: 13, color: c.textFaint },
   }),
 );

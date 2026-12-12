@@ -24,7 +24,9 @@ relays), so apps whose button says "log in with Amber" work with Kinko too.
 - "Connect an app" on the home screen: scan a nostrconnect:// QR code, paste
   a link or create a bunker:// link
 - Kill switch: rejects every request at once
-- Several accounts, new key, nsec/hex or ncryptsec import, nsec backup
+- Several accounts; new keys come from 24 recovery words (NIP-06,
+  m/44'/1237'/0'/0/0), shown behind the screen lock; import recovery words
+  (12–24), nsec/hex or ncryptsec; nsec backup
   (screen lock, screenshots blocked), encrypted backup as ncryptsec (NIP-49,
   scrypt log_n 16, checked against rust-nostr both ways), npub QR code
 - Backup file: connected apps, rules and NIP-46 apps, optionally with every
@@ -79,10 +81,6 @@ cd android && ./gradlew :kinko-signer:testDebugUnitTest   # crypto tests
 Release builds are signed with the RaijinHub release key when
 `RAIJIN_RELEASE_*` is set in `~/.gradle/gradle.properties` (see
 `plugins/withReleaseSigning.js`).
-
-## Not yet
-
-- NIP-06 seed words
 
 ## License
 

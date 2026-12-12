@@ -16,6 +16,7 @@ description: |
   - Kill switch: reject every request at once
   - Connect an app from the home screen: scan a QR code, paste a link or create a bunker link
   - Several accounts, Nostr profile pictures, nsec backup behind your screen lock, activity log
+  - New keys come with 24 recovery words (NIP-06); restore from 12 or 24 words, nsec, hex or ncryptsec
   - Encrypted key backup as ncryptsec (NIP-49), import too
   - Backup file with apps, rules and (optionally) your keys under a password; restore it right from the welcome screen
   - Own PIN or the screen lock, for the app and for every approval
@@ -24,10 +25,10 @@ description: |
   - Nine themes and your own accent color
   - Nine languages: English, German, Spanish, French, Italian, Portuguese, Japanese, Chinese, Russian
 
-  Kinko is beta software. Keep a backup of your nsec.
+  Kinko is beta software. Write down your recovery words or keep a backup of your nsec.
 license: AGPL-3.0-only
 website: https://raijinhub.com/kinko/
-tags: [nostr, signer, nip55, nip46, nip49, bunker, keys]
+tags: [nostr, signer, nip55, nip06, nip46, nip49, bunker, keys]
 icon: ./assets/images/icon.png
 images:
   - ./assets/zapstore/01-home.png
@@ -40,4 +41,4 @@ images:
   - ./assets/zapstore/12-account-paper.png
   - ./assets/zapstore/11-settings-bitcoin.png
   - ./assets/zapstore/04-bunker.png
-supported_nips: ["04", "42", "44", "46", "49", "55", "57"]
+supported_nips: ["04", "06", "42", "44", "46", "49", "55", "57"]
