@@ -30,6 +30,21 @@
               "scheme": "nostrconnect"
             }
           ]
+        },
+        {
+          "action": "VIEW",
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
+          "data": [
+            {
+              "scheme": "nostr+walletconnect"
+            },
+            {
+              "scheme": "nostrwalletconnect"
+            }
+          ]
         }
       ]
     },

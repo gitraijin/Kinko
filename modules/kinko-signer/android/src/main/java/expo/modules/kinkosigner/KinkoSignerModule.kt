@@ -60,8 +60,35 @@ class KinkoSignerModule : Module() {
       "connected" to (account != null && Store.app(Store.appId(r.appKey, account.pubkey)) != null),
       "permissions" to Signer.requestedPermissions(r.permissions).map { mapOf("type" to it.first, "kind" to it.second) },
       "receivedAt" to r.receivedAt.toDouble(),
+      "payment" to if (r.type != Signer.PAY_INVOICE) null else {
+        val inv = r.invoice
+        val appId = account?.let { Store.appId(r.appKey, it.pubkey) }
+        mapOf(
+          "valid" to (inv != null),
+          "sats" to r.paySats.toDouble(),
+          "fixedAmount" to (inv?.amountMsat != null),
+          "description" to inv?.description,
+          "expiresAt" to (inv?.expiresAt?.times(1000)?.toDouble()),
+          "network" to inv?.network,
+          "wallet" to Nwc.defaultWallet()?.name,
+          "spentToday" to (appId?.let(Store::spentToday) ?: 0L).toDouble(),
+          "budget" to appId?.let(Store::budget)?.let { mapOf("perPayment" to it.perPayment.toDouble(), "perDay" to it.perDay.toDouble()) },
+        )
+      },
     )
   }
+
+  private fun wallet(w: Nwc.Wallet) = mapOf(
+    "id" to w.id,
+    "name" to w.name,
+    "pubkey" to w.pubkey,
+    "relays" to w.relays,
+    "lud16" to w.lud16,
+    "nip44" to w.nip44,
+    "methods" to w.methods,
+    "canPay" to (w.methods.isEmpty() || "pay_invoice" in w.methods),
+    "createdAt" to w.createdAt.toDouble(),
+  )
 
   private var pendingSave: Pair<Promise, String>? = null
 
@@ -84,6 +111,10 @@ class KinkoSignerModule : Module() {
         org.json.JSONObject().put("pubkey", a.pubkey).put("name", a.name).put("ncryptsec", Nip49.encrypt(a.secret, password)),
       )
       json.put("accounts", keys)
+      // NWC connections: their secret as NIP-49 too, the rest as is.
+      val wallets = org.json.JSONArray()
+      for (w in Nwc.wallets()) wallets.put(Nwc.toJson(w).put("ncryptsec", Nip49.encrypt(w.secret, password)))
+      if (wallets.length() > 0) json.put("wallets", wallets)
     }
     return json.toString(2)
   }
@@ -469,6 +500,16 @@ class KinkoSignerModule : Module() {
           added++
         }
       }
+      val savedWallets = json.optJSONArray("wallets") ?: org.json.JSONArray()
+      if (savedWallets.length() > 0 && !password.isNullOrEmpty()) {
+        for (i in 0 until savedWallets.length()) {
+          val o = savedWallets.getJSONObject(i)
+          val secret = try { Nip49.decrypt(o.getString("ncryptsec"), password) } catch (e: Exception) {
+            throw CodedException("ERR_PASSWORD", "Wrong password", e)
+          }
+          Nwc.restore(Nwc.fromJson(o, secret))
+        }
+      }
       val accounts = Vault.accounts().map { it.pubkey }.toSet()
       val apps = Store.restore(json.optJSONObject("store") ?: org.json.JSONObject(), accounts)
       Bunker.restore(json.optJSONObject("bunker") ?: org.json.JSONObject(), accounts)
@@ -537,6 +578,64 @@ class KinkoSignerModule : Module() {
       try { context.startActivity(intent) } catch (e: Exception) { }
     }
 
+    // ---------------------------------------------------------- wallets (NWC) and payment budgets
+
+    AsyncFunction("getWallets") {
+      ready()
+      Nwc.wallets().map(::wallet)
+    }
+
+    Function("isNwcUri") { text: String -> Nwc.isUri(text) }
+
+    /** Checks the link, asks the wallet what it can do, stores it encrypted. */
+    AsyncFunction("addWallet") { uri: String, name: String ->
+      ready()
+      try { wallet(Nwc.add(uri, name)) } catch (e: Exception) { fail(e) }
+    }
+
+    AsyncFunction("refreshWallet") { id: String ->
+      ready()
+      try { wallet(Nwc.refresh(id)) } catch (e: Exception) { fail(e) }
+    }
+
+    AsyncFunction("renameWallet") { id: String, name: String ->
+      ready()
+      Nwc.rename(id, name)
+    }
+
+    AsyncFunction("deleteWallet") { id: String ->
+      ready()
+      Nwc.remove(id)
+    }
+
+    AsyncFunction("makeDefaultWallet") { id: String ->
+      ready()
+      Nwc.makeDefault(id)
+    }
+
+    /** Balance in sats (rounded down), asked from the wallet. */
+    AsyncFunction("getWalletBalance") { id: String ->
+      ready()
+      val w = Nwc.wallet(id) ?: throw CodedException("ERR_KINKO", "Unknown wallet", null)
+      try { (Nwc.balanceMsat(w) / 1000).toDouble() } catch (e: Exception) { fail(e) }
+    }
+
+    AsyncFunction("getBudget") { appId: String ->
+      ready()
+      val b = Store.budget(appId)
+      mapOf(
+        "perPayment" to (b?.perPayment ?: 0L).toDouble(),
+        "perDay" to (b?.perDay ?: 0L).toDouble(),
+        "spentToday" to Store.spentToday(appId).toDouble(),
+      )
+    }
+
+    /** perDay 0: no budget, every payment asks. */
+    AsyncFunction("setBudget") { appId: String, perPayment: Double, perDay: Double ->
+      ready()
+      Store.setBudget(appId, perPayment.toLong(), perDay.toLong())
+    }
+
     // ---------------------------------------------------------- approval queue
 
     AsyncFunction("getPending") {
@@ -559,6 +658,7 @@ class KinkoSignerModule : Module() {
         options["remember"] as? String ?: "once",
         (options["until"] as? Number)?.toLong() ?: 0L,
         grants,
+        (options["budget"] as? Number)?.toLong() ?: 0L,
       )
     }
 

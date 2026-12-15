@@ -8,7 +8,7 @@ import { Badge, Button, Card, Chips, Dim, ErrorText, Label, Row, Screen, Segment
 import { authenticate } from '@/lib/auth';
 import { errorText } from '@/lib/data';
 import { REMEMBER_FOR, durationLabel } from '@/lib/durations';
-import { kindName, requestLabel, SENSITIVE_KINDS, shortKey } from '@/lib/format';
+import { dateTime, kindName, requestLabel, SENSITIVE_KINDS, shortKey, useNow } from '@/lib/format';
 import type { StringKey } from '@/i18n';
 import { usePreferences } from '@/lib/preferences';
 import { type Account, onPendingChanged, type PendingRequest, type Policy, type Remember, signer } from '@signer';
@@ -47,7 +47,9 @@ export function SignScreen() {
   if (accounts.length === 0) return <NoAccount requests={pending} />;
   const first = pending[0];
   if (first.type === 'get_public_key') return <Connect key={first.id} request={first} accounts={accounts} more={pending.length - 1} />;
-  const sameApp = pending.filter((r) => r.appKey === first.appKey && r.type !== 'get_public_key');
+  // Payments are always decided one by one.
+  if (first.type === 'pay_invoice') return <Pay key={first.id} request={first} more={pending.length - 1} />;
+  const sameApp = pending.filter((r) => r.appKey === first.appKey && r.type !== 'get_public_key' && r.type !== 'pay_invoice');
   const more = pending.length - Math.max(1, sameApp.length);
   if (sameApp.length > 1) return <Batch requests={sameApp} accounts={accounts} more={more} />;
   return <Single key={first.id} request={first} accounts={accounts} more={more} />;
@@ -332,6 +334,84 @@ function Batch({ requests, accounts, more }: { requests: PendingRequest[]; accou
 
 /* ------------------------------------------------------------------ */
 
+/** Daily budgets offered when approving a payment (sats). */
+const PAY_BUDGETS = [1_000, 5_000, 21_000, 100_000];
+
+function Pay({ request, more }: { request: PendingRequest; more: number }) {
+  const { t, lang } = usePreferences();
+  const s = useStyles();
+  const { colors } = useTheme();
+  const guard = useGuard();
+  const [budget, setBudget] = useState('0');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const p = request.payment;
+  const sats = (n: number) => n.toLocaleString(lang);
+  const now = useNow(!!p?.expiresAt, 5000);
+  const expired = !!p?.expiresAt && p.expiresAt < now;
+  const payable = !!p && p.valid && p.sats > 0 && !!p.wallet && !expired;
+
+  const pay = async () => {
+    if (!(await guard())) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const errors = await signer().approve([request.id], { budget: Number(budget) });
+      if (errors.length) setError(errors.join('\n'));
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen
+      footer={
+        <>
+          <ErrorText>{error}</ErrorText>
+          <Button label={t('pay.pay', { n: sats(p?.sats ?? 0) })} onPress={pay} loading={busy} disabled={!payable} />
+          <Button label={t('sign.reject')} variant="danger" onPress={() => signer().reject([request.id], {})} disabled={busy} />
+        </>
+      }>
+      <AppHeader request={request} title={t('pay.title', { app: request.appName })} more={more} />
+      {p && p.valid ? <Title style={s.amount}>{t('wallets.sats', { n: sats(p.sats) })}</Title> : null}
+      {!p || !p.valid ? <ErrorText>{t('pay.invalid')}</ErrorText> : null}
+      {expired ? <ErrorText>{t('pay.expired')}</ErrorText> : null}
+      {p && !p.wallet ? <ErrorText>{t('pay.noWallet')}</ErrorText> : null}
+      {p && p.valid ? (
+        <Card>
+          {p.description ? (
+            <View style={s.content}>
+              <Label>{t('pay.description')}</Label>
+              <Txt selectable>{p.description}</Txt>
+            </View>
+          ) : null}
+          {!p.fixedAmount ? <Txt style={{ color: colors.warning }}>{t('pay.noAmount')}</Txt> : null}
+          {p.network && p.network !== 'bc' ? <Txt style={{ color: colors.warning }}>{t('pay.testnet', { network: p.network })}</Txt> : null}
+          {p.wallet ? <Dim>{t('pay.wallet', { wallet: p.wallet })}</Dim> : null}
+          {p.expiresAt ? <Dim>{t('pay.expires', { time: dateTime(p.expiresAt, lang) })}</Dim> : null}
+          {p.spentToday > 0 ? <Dim>{t('pay.spentToday', { n: sats(p.spentToday) })}</Dim> : null}
+        </Card>
+      ) : null}
+      {payable && p.fixedAmount ? (
+        <Card label={t('pay.remember')}>
+          <Chips<string>
+            options={[
+              { value: '0', label: t('pay.once') },
+              ...PAY_BUDGETS.filter((n) => n >= p.sats).map((n) => ({ value: String(n), label: t('pay.upTo', { n: sats(n) }) })),
+            ]}
+            value={budget}
+            onChange={setBudget}
+          />
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
 function RequestCard({
   request,
   account,
@@ -434,5 +514,6 @@ const useStyles = makeStyles((c) =>
     pkg: { fontSize: 12 },
     content: { backgroundColor: c.raised, borderRadius: 16, padding: space.md, gap: space.xs },
     more: { color: c.primary, fontFamily: fonts.bold },
+    amount: { textAlign: 'center', fontSize: 40, lineHeight: 48 },
   }),
 );

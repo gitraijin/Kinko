@@ -4,12 +4,12 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
 import { LogItem } from '@/components/LogItem';
 import { SessionTimer } from '@/components/SessionTimer';
-import { Badge, Button, Card, Dim, Header, Row, Screen, Segmented } from '@/components/ui';
+import { Badge, Button, Card, Chips, Dim, Header, Label, Row, Screen, Segmented } from '@/components/ui';
 import { useLoad } from '@/lib/data';
 import { dateTime, requestLabel, shortKey, useNow } from '@/lib/format';
 import { usePreferences } from '@/lib/preferences';
 import { useSessionActions } from '@/lib/sessions';
-import { type Policy, signer } from '@signer';
+import { type Budget, type Policy, signer } from '@signer';
 import { fonts, makeStyles, useTheme } from '@/theme';
 
 export default function AppScreen() {
@@ -18,16 +18,20 @@ export default function AppScreen() {
   const s = useStyles();
   const { colors } = useTheme();
   const { data, reload } = useLoad(async () => {
-    const [app, permissions, log, accounts] = await Promise.all([
+    const [app, permissions, log, accounts, budget, wallets] = await Promise.all([
       signer().getApp(id),
       signer().getPermissions(id),
       signer().getLog(id, 30),
       signer().getAccounts(),
+      signer().getBudget(id),
+      signer().getWallets(),
     ]);
     return {
       app,
       permissions,
       log,
+      budget,
+      hasWallet: wallets.length > 0,
       account: accounts.find((a) => a.pubkey === app?.pubkey),
       timed: permissions.some((p) => p.until > Date.now()),
     };
@@ -97,6 +101,8 @@ export default function AppScreen() {
         <Dim>{app.policy === 'basic' ? t('policy.basicText') : t('policy.manualText')}</Dim>
       </Card>
 
+      <BudgetCard appId={app.id} budget={data.budget} hasWallet={data.hasWallet} onChange={reload} />
+
       <Card label={t('app.rules')}>
         {permissions.length === 0 ? <Dim>{t('app.noRules')}</Dim> : null}
         {permissions.map((p) => (
@@ -153,6 +159,47 @@ export default function AppScreen() {
       <Button label={t('app.remove')} variant="danger" onPress={remove} />
       {actions.sheet}
     </Screen>
+  );
+}
+
+/** Sats a day an app may pay without asking; 0 = always ask. */
+const BUDGETS = [0, 1_000, 5_000, 21_000, 100_000];
+
+function BudgetCard({ appId, budget, hasWallet, onChange }: { appId: string; budget: Budget; hasWallet: boolean; onChange: () => void }) {
+  const { t, lang } = usePreferences();
+  const sats = (n: number) => n.toLocaleString(lang);
+  const perDay = budget.perDay;
+  const perPaymentOptions = BUDGETS.filter((n) => n > 0 && n <= perDay);
+  const set = async (payment: number, day: number) => {
+    await signer().setBudget(appId, payment, day);
+    onChange();
+  };
+  return (
+    <Card label={t('budget.title')}>
+      {!hasWallet ? <Dim>{t('budget.noWallet')}</Dim> : null}
+      <Dim>{t('budget.text')}</Dim>
+      <Label>{t('budget.perDay')}</Label>
+      <Chips<string>
+        options={BUDGETS.map((n) => ({ value: String(n), label: n ? sats(n) : t('budget.off') }))}
+        value={String(perDay)}
+        onChange={(v) => {
+          const day = Number(v);
+          // A new daily budget keeps the per-payment limit if it still fits.
+          set(Math.min(budget.perPayment || day, day), day);
+        }}
+      />
+      {perDay > 0 ? (
+        <>
+          <Label>{t('budget.perPayment')}</Label>
+          <Chips<string>
+            options={perPaymentOptions.map((n) => ({ value: String(n), label: sats(n) }))}
+            value={String(budget.perPayment)}
+            onChange={(v) => set(Number(v), perDay)}
+          />
+        </>
+      ) : null}
+      {budget.spentToday > 0 ? <Dim>{t('budget.spent', { n: sats(budget.spentToday) })}</Dim> : null}
+    </Card>
   );
 }
 

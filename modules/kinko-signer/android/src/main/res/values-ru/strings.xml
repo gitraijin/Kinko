@@ -13,6 +13,7 @@
   <string name="kinko_request_sign">подписать: тип %1$d</string>
   <string name="kinko_request_encrypt">зашифровать сообщение</string>
   <string name="kinko_request_decrypt">расшифровать сообщение</string>
+  <string name="kinko_request_pay">оплатить %1$d sats</string>
   <string name="kinko_request_other">использовать твой ключ</string>
   <string name="kinko_request_tap">Нажми, чтобы одобрить или отклонить</string>
   <string name="kinko_connected_title">%1$s подключено</string>

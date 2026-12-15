@@ -28,9 +28,14 @@ export default function Home() {
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
   const { data, reload } = useLoad(async () => {
-    const [accounts, apps, sessions] = await Promise.all([signer().getAccounts(), signer().getApps(), signer().getActiveSessions()]);
+    const [accounts, apps, sessions, wallets] = await Promise.all([
+      signer().getAccounts(),
+      signer().getApps(),
+      signer().getActiveSessions(),
+      signer().getWallets(),
+    ]);
     setPubkeys(accounts.map((a) => a.pubkey));
-    return { accounts, apps, sessions };
+    return { accounts, apps, sessions, wallets };
   });
   const now = useNow((data?.sessions.length ?? 0) > 0);
   const actions = useSessionActions(reload, now);
@@ -187,6 +192,13 @@ export default function Home() {
             />
           }
           onPress={() => router.push('/bunker')}
+        />
+        <Row
+          title={t('home.wallets')}
+          subtitle={data.wallets.length ? t('home.walletsOne', { name: data.wallets[0].name }) : t('home.walletsNone')}
+          left={<View style={[s.dot, { backgroundColor: data.wallets.length ? colors.success : colors.textFaint }]} />}
+          right={data.wallets.length > 1 ? <Badge label={String(data.wallets.length)} /> : undefined}
+          onPress={() => router.push('/wallets')}
         />
       </Card>
 

@@ -30,6 +30,8 @@ object Bunker : RelayPool.Listener {
   private lateinit var app: Context
   private val random = SecureRandom()
   private val executor = Executors.newSingleThreadExecutor()
+  /** Payments wait for the wallet (seconds): never on the bunker's own thread. */
+  private val payExecutor = Executors.newCachedThreadPool()
   private val seen = object : LinkedHashMap<String, Boolean>(512, 0.75f, false) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?) = size > 1000
   }
@@ -158,7 +160,7 @@ object Bunker : RelayPool.Listener {
     val perms = (q.getQueryParameter("perms") ?: "").split(',').mapNotNull { p ->
       val parts = p.trim().split(':')
       val type = parts[0]
-      if (type !in Signer.TYPES || type == Signer.GET_PUBLIC_KEY) null
+      if (type !in Signer.TYPES || type == Signer.GET_PUBLIC_KEY || type == Signer.PAY_INVOICE) null
       else type to (parts.getOrNull(1)?.toIntOrNull() ?: -1)
     }.distinct()
     return ConnectInfo(client, relayList, q.getQueryParameter("secret"), q.getQueryParameter("name"), q.getQueryParameter("url"), perms)
@@ -373,16 +375,18 @@ object Bunker : RelayPool.Listener {
       }
       "ping" -> reply("pong")
       "get_public_key" -> if (known != null) reply(account.pubkey) else reply(null, "unauthorized")
-      "sign_event", "nip04_encrypt", "nip04_decrypt", "nip44_encrypt", "nip44_decrypt" -> {
+      "sign_event", "nip04_encrypt", "nip04_decrypt", "nip44_encrypt", "nip44_decrypt", "pay_invoice" -> {
         if (known == null) return reply(null, "unauthorized")
         val sign = method == "sign_event"
+        // Kinko extension: ["<bolt11>", "<amount msat, only for invoices without one>"].
+        val pay = method == Signer.PAY_INVOICE
         if (sign) renameFromGate(Store.appId("nip46:$from", account.pubkey), params.optString(0))
         val req = SignRequest(
           id = UUID.randomUUID().toString(),
           clientId = rpcId,
           type = method,
-          content = if (sign) params.optString(0) else params.optString(1),
-          pubkey = if (sign) null else params.optString(0).takeIf { it.length == 64 },
+          content = if (sign || pay) params.optString(0) else params.optString(1),
+          pubkey = if (sign || pay) null else params.optString(0).takeIf { it.length == 64 },
           currentUser = account.pubkey,
           appKey = "nip46:$from",
           appName = Store.app(Store.appId("nip46:$from", account.pubkey))?.name ?: "NIP-46",
@@ -392,10 +396,21 @@ object Bunker : RelayPool.Listener {
           compressionType = "none",
           callbackUrl = null,
           bunker = BunkerMeta(from, account.pubkey, rpcId, nip04, replyRelays),
+          amountMsat = if (pay) params.optString(1).toLongOrNull() else null,
         )
         val appId = Store.appId(req.appKey, account.pubkey)
         when (Signer.decide(req)) {
-          Decision.ALLOW -> try {
+          Decision.ALLOW -> if (pay) payExecutor.execute {
+            try {
+              val out = Signer.execute(req, account)
+              Store.touch(appId)
+              Store.log(appId, req.type, req.kind, "auto", Signer.detail(req))
+              reply(out.result)
+            } catch (e: Exception) {
+              Store.log(appId, req.type, req.kind, "error", listOf(Signer.detail(req), e.message ?: "").filter { it.isNotEmpty() }.joinToString(" · "))
+              reply(null, e.message ?: "error")
+            }
+          } else try {
             val out = Signer.execute(req, account)
             Store.touch(appId)
             // Session checks of Kinko Gate come every few minutes: not one log line each.
@@ -406,8 +421,8 @@ object Bunker : RelayPool.Listener {
             reply(null, e.message ?: "error")
           }
           Decision.REJECT -> {
-            Store.log(appId, req.type, req.kind, "auto_rejected", if (Signer.isRenew(req)) Signer.detail(req) else "")
-            reply(null, "rejected")
+            Store.log(appId, req.type, req.kind, "auto_rejected", if (Signer.isRenew(req) || pay) Signer.detail(req) else "")
+            reply(null, if (pay) Signer.payRejectReason(req) else "rejected")
           }
           Decision.ASK -> {
             Session.addBunker(req)

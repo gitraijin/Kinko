@@ -7,7 +7,9 @@ export type SignType =
   | 'nip04_decrypt'
   | 'nip44_encrypt'
   | 'nip44_decrypt'
-  | 'decrypt_zap_event';
+  | 'decrypt_zap_event'
+  /** Kinko extension: pay a BOLT11 invoice from the user's own wallet (NWC, NIP-47). */
+  | 'pay_invoice';
 
 /** hasMnemonic: the key came from NIP-06 recovery words (m/44'/1237'/0'/0/0), which Kinko keeps. */
 export type Account = { pubkey: string; npub: string; name: string; createdAt: number; hasMnemonic: boolean };
@@ -60,7 +62,41 @@ export type PendingRequest = {
   connected: boolean;
   permissions: { type: SignType; kind: number }[];
   receivedAt: number;
+  /** pay_invoice only. */
+  payment: PaymentInfo | null;
 };
+
+export type PaymentInfo = {
+  /** The content is a Lightning invoice Kinko could read. */
+  valid: boolean;
+  sats: number;
+  /** The invoice names the amount (else the app chose it). */
+  fixedAmount: boolean;
+  description: string | null;
+  expiresAt: number | null;
+  network: string | null;
+  /** Name of the wallet that will pay, or null if there is none. */
+  wallet: string | null;
+  spentToday: number;
+  budget: { perPayment: number; perDay: number } | null;
+};
+
+/** A Nostr Wallet Connect link to one of the user's own wallets (the secret stays native). */
+export type Wallet = {
+  id: string;
+  name: string;
+  pubkey: string;
+  relays: string[];
+  lud16: string | null;
+  nip44: boolean;
+  /** From the wallet's info event; empty if it was not reachable when added. */
+  methods: string[];
+  canPay: boolean;
+  createdAt: number;
+};
+
+/** Sats; perDay 0 = no budget (every payment asks). */
+export type Budget = { perPayment: number; perDay: number; spentToday: number };
 
 export type Remember = 'once' | 'always' | 'until';
 
@@ -70,6 +106,8 @@ export type ApproveOptions = {
   remember?: Remember;
   until?: number;
   grants?: { type: SignType; kind: number }[];
+  /** pay_invoice: from now on pay up to this many sats a day without asking. */
+  budget?: number;
 };
 
 export type RelayStatus = { url: string; connected: boolean; latency: number; sent: number; errors: number };
@@ -165,6 +203,19 @@ declare class KinkoSignerModule extends NativeModule<Events> {
   setAuthWhitelist(relays: string[]): Promise<string[]>;
   relayHost(text: string): string | null;
   hashPin(pin: string, saltHex: string): Promise<string>;
+
+  /** The first wallet pays. */
+  getWallets(): Promise<Wallet[]>;
+  isNwcUri(text: string): boolean;
+  addWallet(uri: string, name: string): Promise<Wallet>;
+  refreshWallet(id: string): Promise<Wallet>;
+  renameWallet(id: string, name: string): Promise<void>;
+  deleteWallet(id: string): Promise<void>;
+  makeDefaultWallet(id: string): Promise<void>;
+  /** Sats, asked from the wallet. */
+  getWalletBalance(id: string): Promise<number>;
+  getBudget(appId: string): Promise<Budget>;
+  setBudget(appId: string, perPayment: number, perDay: number): Promise<void>;
 
   getPending(): Promise<PendingRequest[]>;
   approve(ids: string[], options: ApproveOptions): Promise<string[]>;

@@ -42,6 +42,7 @@ object KinkoNotifications {
       Signer.SIGN_EVENT -> context.getString(R.string.kinko_request_sign, req.kind)
       Signer.NIP04_ENCRYPT, Signer.NIP44_ENCRYPT -> context.getString(R.string.kinko_request_encrypt)
       Signer.NIP04_DECRYPT, Signer.NIP44_DECRYPT -> context.getString(R.string.kinko_request_decrypt)
+      Signer.PAY_INVOICE -> context.getString(R.string.kinko_request_pay, req.paySats.toInt())
       else -> context.getString(R.string.kinko_request_other)
     }
     // Server logins (Kinko Gate, kind 21027) say right away what is logged in to.

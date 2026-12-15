@@ -13,6 +13,7 @@
   <string name="kinko_request_sign">signieren: Art %1$d</string>
   <string name="kinko_request_encrypt">eine Nachricht verschlüsseln</string>
   <string name="kinko_request_decrypt">eine Nachricht entschlüsseln</string>
+  <string name="kinko_request_pay">%1$d sats zahlen</string>
   <string name="kinko_request_other">deinen Schlüssel benutzen</string>
   <string name="kinko_request_tap">Tippen zum Freigeben oder Ablehnen</string>
   <string name="kinko_connected_title">%1$s verbunden</string>

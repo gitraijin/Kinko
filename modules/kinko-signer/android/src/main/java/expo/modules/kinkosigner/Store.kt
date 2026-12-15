@@ -39,12 +39,22 @@ object Store {
     val detail: String,
   )
 
+  /**
+   * Payments an app may make without asking (sats): each at most perPayment,
+   * together at most perDay per calendar day. No budget: every payment asks.
+   */
+  data class Budget(val appId: String, val perPayment: Long, val perDay: Long)
+
+  private data class Spend(val appId: String, val time: Long, val sats: Long)
+
   private const val LOG_LIMIT = 2000
 
   private lateinit var dir: File
   private var apps: MutableList<App>? = null
   private var permissions: MutableList<Permission>? = null
   private var log: MutableList<LogEntry>? = null
+  private var budgets: MutableList<Budget>? = null
+  private var spends: MutableList<Spend>? = null
 
   fun init(context: Context) {
     if (!::dir.isInitialized) dir = File(context.applicationContext.filesDir, "kinko").apply { mkdirs() }
@@ -111,9 +121,13 @@ object Store {
     perms.removeAll { it.appId == newId }
     perms.replaceAll { if (it.appId == oldId) it.copy(appId = newId) else it }
     logList().replaceAll { if (it.appId == oldId) it.copy(appId = newId) else it }
+    budgetList().removeAll { it.appId == newId }
+    budgetList().replaceAll { if (it.appId == oldId) it.copy(appId = newId) else it }
+    spendList().replaceAll { if (it.appId == oldId) it.copy(appId = newId) else it }
     saveApps()
     savePermissions()
     saveLog()
+    saveBudgets()
     return moved
   }
 
@@ -123,9 +137,12 @@ object Store {
     appList().removeAll { it.id == id }
     permissionList().removeAll { it.appId == id }
     logList().removeAll { it.appId == id }
+    budgetList().removeAll { it.appId == id }
+    spendList().removeAll { it.appId == id }
     saveApps()
     savePermissions()
     saveLog()
+    saveBudgets()
   }
 
   @Synchronized
@@ -134,9 +151,12 @@ object Store {
     appList().removeAll { it.id in ids }
     permissionList().removeAll { it.appId in ids }
     logList().removeAll { it.appId in ids }
+    budgetList().removeAll { it.appId in ids }
+    spendList().removeAll { it.appId in ids }
     saveApps()
     savePermissions()
     saveLog()
+    saveBudgets()
   }
 
   // ---------------------------------------------------------------- permissions
@@ -177,6 +197,49 @@ object Store {
     savePermissions()
   }
 
+  // ---------------------------------------------------------------- payment budgets
+
+  @Synchronized fun budget(appId: String): Budget? = budgetList().firstOrNull { it.appId == appId }
+
+  /** perDay 0 removes the budget (every payment asks again). */
+  @Synchronized
+  fun setBudget(appId: String, perPayment: Long, perDay: Long) {
+    budgetList().removeAll { it.appId == appId }
+    if (perDay > 0) budgetList().add(Budget(appId, perPayment.coerceIn(1, perDay), perDay))
+    saveBudgets()
+  }
+
+  /** Sats this app paid today (local calendar day), asked or not. */
+  @Synchronized
+  fun spentToday(appId: String): Long {
+    val start = startOfToday()
+    return spendList().filter { it.appId == appId && it.time >= start }.sumOf { it.sats }
+  }
+
+  @Synchronized
+  fun addSpend(appId: String, sats: Long) {
+    val list = spendList()
+    list.add(Spend(appId, System.currentTimeMillis(), sats))
+    // A week is plenty for "today".
+    val cutoff = System.currentTimeMillis() - 7 * 24 * 3600_000L
+    list.removeAll { it.time < cutoff }
+    saveBudgets()
+  }
+
+  /** Inside the budget: may be paid without asking. */
+  @Synchronized
+  fun withinBudget(appId: String, sats: Long): Boolean {
+    val b = budget(appId) ?: return false
+    return sats in 1..b.perPayment && spentToday(appId) + sats <= b.perDay
+  }
+
+  private fun startOfToday(): Long = java.util.Calendar.getInstance().apply {
+    set(java.util.Calendar.HOUR_OF_DAY, 0)
+    set(java.util.Calendar.MINUTE, 0)
+    set(java.util.Calendar.SECOND, 0)
+    set(java.util.Calendar.MILLISECOND, 0)
+  }.timeInMillis
+
   // ---------------------------------------------------------------- log
 
   @Synchronized
@@ -212,6 +275,9 @@ object Store {
         put(JSONObject().put("appId", it.appId).put("type", it.type).put("kind", it.kind).put("allow", it.allow).put("until", it.until).put("scope", it.scope).put("label", it.label))
       }
     })
+    .put("budgets", JSONArray().apply {
+      budgetList().forEach { put(JSONObject().put("appId", it.appId).put("perPayment", it.perPayment).put("perDay", it.perDay)) }
+    })
 
   /**
    * Puts apps back from a backup, only for accounts in `accounts`. An app that
@@ -240,8 +306,16 @@ object Store {
       if (appId !in restored) continue
       perms.add(Permission(appId, o.getString("type"), o.getInt("kind"), o.getBoolean("allow"), o.optLong("until"), o.optString("scope"), o.optString("label")))
     }
+    val savedBudgets = json.optJSONArray("budgets") ?: JSONArray()
+    for (i in 0 until savedBudgets.length()) {
+      val o = savedBudgets.getJSONObject(i)
+      val appId = o.getString("appId")
+      if (appId !in restored) continue
+      budgetList().add(Budget(appId, o.getLong("perPayment"), o.getLong("perDay")))
+    }
     saveApps()
     savePermissions()
+    saveBudgets()
     return restored.size
   }
 
@@ -268,6 +342,38 @@ object Store {
       val o = json.getJSONObject(i)
       LogEntry(o.getLong("time"), o.getString("appId"), o.getString("type"), o.getInt("kind"), o.getString("result"), o.optString("detail"))
     }.filter { it.appId in known }.toMutableList().also { log = it }
+  }
+
+  /** budgets.json: {"budgets": [...], "spends": [...]} */
+  private fun budgetFile(): JSONObject {
+    val file = File(dir, "budgets.json")
+    if (!file.exists()) return JSONObject()
+    return try { JSONObject(file.readText()) } catch (e: Exception) { JSONObject() }
+  }
+
+  private fun budgetList(): MutableList<Budget> = budgets ?: budgetFile().optJSONArray("budgets").let { json ->
+    val a = json ?: JSONArray()
+    (0 until a.length()).map { i ->
+      val o = a.getJSONObject(i)
+      Budget(o.getString("appId"), o.getLong("perPayment"), o.getLong("perDay"))
+    }.toMutableList().also { budgets = it }
+  }
+
+  private fun spendList(): MutableList<Spend> = spends ?: budgetFile().optJSONArray("spends").let { json ->
+    val a = json ?: JSONArray()
+    (0 until a.length()).map { i ->
+      val o = a.getJSONObject(i)
+      Spend(o.getString("appId"), o.getLong("time"), o.getLong("sats"))
+    }.toMutableList().also { spends = it }
+  }
+
+  private fun saveBudgets() {
+    val o = JSONObject()
+      .put("budgets", JSONArray().apply { budgetList().forEach { put(JSONObject().put("appId", it.appId).put("perPayment", it.perPayment).put("perDay", it.perDay)) } })
+      .put("spends", JSONArray().apply { spendList().forEach { put(JSONObject().put("appId", it.appId).put("time", it.time).put("sats", it.sats)) } })
+    val tmp = File(dir, "budgets.json.tmp")
+    tmp.writeText(o.toString())
+    tmp.renameTo(File(dir, "budgets.json"))
   }
 
   private fun saveApps() = write("apps.json", JSONArray().apply {

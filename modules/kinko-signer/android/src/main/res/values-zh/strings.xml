@@ -13,6 +13,7 @@
   <string name="kinko_request_sign">签名：类型 %1$d</string>
   <string name="kinko_request_encrypt">加密一条消息</string>
   <string name="kinko_request_decrypt">解密一条消息</string>
+  <string name="kinko_request_pay">支付 %1$d sats</string>
   <string name="kinko_request_other">使用你的密钥</string>
   <string name="kinko_request_tap">点按以批准或拒绝</string>
   <string name="kinko_connected_title">%1$s 已连接</string>

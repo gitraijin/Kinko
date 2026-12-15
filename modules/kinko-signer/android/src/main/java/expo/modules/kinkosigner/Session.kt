@@ -24,6 +24,8 @@ object Session {
   private val pending = mutableListOf<SignRequest>()
   private val done = mutableListOf<Done>()
   private var activity: WeakReference<SignActivity>? = null
+  /** Payments on their way to the wallet: the screen stays until they are answered. */
+  private var running = 0
 
   /** Set by the native module: tells JavaScript that the queue changed. */
   @Volatile var listener: (() -> Unit)? = null
@@ -75,7 +77,12 @@ object Session {
   fun accept(context: Context, req: SignRequest) {
     synchronized(this) {
       when (Signer.decide(req)) {
-        Decision.ALLOW -> {
+        Decision.ALLOW -> if (req.type == Signer.PAY_INVOICE) {
+          // The wallet needs seconds: not on the main thread.
+          running++
+          val account = Signer.account(req)!!
+          Thread { finishPayment(context, req, account, "auto") }.start()
+        } else {
           val account = Signer.account(req)!!
           val appId = Store.appId(req.appKey, account.pubkey)
           try {
@@ -104,8 +111,9 @@ object Session {
    * `grants` set up the connection; `remember` ("once" | "always" | "until")
    * stores a rule for the type (and the event kind).
    */
-  fun approve(context: Context, ids: List<String>, accountPubkey: String?, policy: String?, remember: String, until: Long, grants: List<Pair<String, Int>>): List<String> {
+  fun approve(context: Context, ids: List<String>, accountPubkey: String?, policy: String?, remember: String, until: Long, grants: List<Pair<String, Int>>, budgetSats: Long = 0): List<String> {
     val errors = mutableListOf<String>()
+    val payments = mutableListOf<Pair<SignRequest, Vault.Account>>()
     synchronized(this) {
       for (id in ids) {
         val req = pending.firstOrNull { it.id == id } ?: continue
@@ -121,7 +129,14 @@ object Session {
           Store.connect(req.appKey, account.pubkey, req.appName, policy ?: existing?.policy ?: "manual")
         } else existing
         if (req.type == Signer.GET_PUBLIC_KEY) {
-          for ((type, kind) in grants) if (kind != 21027) Store.setPermission(app.id, type, kind, true, 0)
+          for ((type, kind) in grants) if (kind != 21027 && type != Signer.PAY_INVOICE) Store.setPermission(app.id, type, kind, true, 0)
+        }
+        if (req.type == Signer.PAY_INVOICE) {
+          // "Up to X sats a day without asking" from now on; paid below, outside the lock.
+          if (budgetSats > 0) Store.setBudget(app.id, budgetSats, budgetSats)
+          running++
+          payments.add(req to account)
+          continue
         }
         try {
           // The rule first: a Kinko Gate approval carries the end of the chosen time.
@@ -139,9 +154,35 @@ object Session {
         }
       }
     }
+    // The approval screen waits (spinner on the button) while the wallet pays.
+    for ((req, account) in payments) finishPayment(context, req, account, "approved")?.let(errors::add)
     listener?.invoke()
     finishIfDone(context)
     return errors
+  }
+
+  /** Pays through the wallet, logs, answers the app; returns the error, if any. */
+  private fun finishPayment(context: Context, req: SignRequest, account: Vault.Account, result: String): String? {
+    val appId = Store.appId(req.appKey, account.pubkey)
+    var error: String? = null
+    val output = try {
+      Signer.execute(req, account).also {
+        Store.touch(appId)
+        Store.log(appId, req.type, req.kind, result, Signer.detail(req))
+      }
+    } catch (e: Exception) {
+      error = e.message ?: "Payment failed"
+      Store.log(appId, req.type, req.kind, "error", listOf(Signer.detail(req), error).joinToString(" · "))
+      null
+    }
+    if (req.bunker != null) Bunker.answer(req, output, error)
+    synchronized(this) {
+      running--
+      done.add(Done(req, output))
+    }
+    listener?.invoke()
+    finishIfDone(context)
+    return error
   }
 
   fun reject(context: Context, ids: List<String>, remember: String, until: Long) {
@@ -177,6 +218,8 @@ object Session {
   }
 
   private fun rememberRule(appId: String, req: SignRequest, allow: Boolean, remember: String, until: Long) {
+    // Payments are allowed by budget, never by a rule; only "no" is remembered.
+    if (req.type == Signer.PAY_INVOICE && allow) return
     val (scope, label) = Signer.scope(req) ?: ("" to "")
     when (remember) {
       "always" -> Store.setPermission(appId, req.type, req.kind, allow, 0, scope, label)
@@ -190,7 +233,7 @@ object Session {
     val answers: List<Done>
     val a: SignActivity
     synchronized(this) {
-      if (pending.isNotEmpty() || done.isEmpty()) return
+      if (pending.isNotEmpty() || done.isEmpty() || running > 0) return
       a = activity?.get() ?: return
       answers = done.toList()
       done.clear()

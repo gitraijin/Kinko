@@ -30,12 +30,25 @@ data class SignRequest(
   val callbackUrl: String?,
   /** Set for NIP-46 requests: the answer goes back over the relays. */
   val bunker: BunkerMeta? = null,
+  /** pay_invoice: the amount (msat) the app chose for an invoice without one. */
+  val amountMsat: Long? = null,
   val receivedAt: Long = System.currentTimeMillis(),
 ) {
   val kind: Int by lazy {
     if (type != Signer.SIGN_EVENT) -1 else try { JSONObject(content).getInt("kind") } catch (e: Exception) { -1 }
   }
   val isWeb: Boolean get() = callingPackage == null && bunker == null
+
+  /** pay_invoice: the decoded invoice, or null if it is not one. */
+  val invoice: Bolt11.Invoice? by lazy {
+    if (type != Signer.PAY_INVOICE) null else try { Bolt11.decode(content) } catch (e: Exception) { null }
+  }
+
+  /** pay_invoice: what this payment costs in sats (rounded up), or 0 if unknown. */
+  val paySats: Long get() {
+    val msat = invoice?.amountMsat ?: amountMsat ?: return 0
+    return (msat + 999) / 1000
+  }
 }
 
 data class SignOutput(val result: String, val event: String? = null)
@@ -54,8 +67,13 @@ object Signer {
   const val NIP44_ENCRYPT = "nip44_encrypt"
   const val NIP44_DECRYPT = "nip44_decrypt"
   const val DECRYPT_ZAP_EVENT = "decrypt_zap_event"
+  /**
+   * Kinko extension (no NIP yet): pay a BOLT11 invoice from the user's own
+   * wallet over NWC (NIP-47). Same name and answer (the preimage) as NIP-47.
+   */
+  const val PAY_INVOICE = "pay_invoice"
 
-  val TYPES = setOf(GET_PUBLIC_KEY, SIGN_EVENT, NIP04_ENCRYPT, NIP04_DECRYPT, NIP44_ENCRYPT, NIP44_DECRYPT, DECRYPT_ZAP_EVENT)
+  val TYPES = setOf(GET_PUBLIC_KEY, SIGN_EVENT, NIP04_ENCRYPT, NIP04_DECRYPT, NIP44_ENCRYPT, NIP44_DECRYPT, DECRYPT_ZAP_EVENT, PAY_INVOICE)
 
   /** Content provider authority suffix → request type. */
   val AUTHORITY_TYPES = mapOf(
@@ -66,6 +84,7 @@ object Signer {
     "NIP44_ENCRYPT" to NIP44_ENCRYPT,
     "NIP44_DECRYPT" to NIP44_DECRYPT,
     "DECRYPT_ZAP_EVENT" to DECRYPT_ZAP_EVENT,
+    "PAY_INVOICE" to PAY_INVOICE,
   )
 
   /**
@@ -80,6 +99,7 @@ object Signer {
     if (appContext == null) appContext = context.applicationContext
     Vault.init(context)
     Store.init(context)
+    Nwc.init(context)
   }
 
   // Kill switch (like Amber's): every request is rejected while it is on.
@@ -129,17 +149,21 @@ object Signer {
       returnType = webQuery?.getQueryParameter("returnType") ?: "signature",
       compressionType = webQuery?.getQueryParameter("compressionType") ?: "none",
       callbackUrl = callbackUrl,
+      amountMsat = (intent.getStringExtra("amount") ?: webQuery?.getQueryParameter("amount"))?.toLongOrNull(),
     )
   }
 
+  /** Projection: [content, pubkey, current_user]; for pay_invoice [invoice, amount msat, current_user]. */
   fun fromProvider(context: Context, type: String, callingPackage: String, projection: Array<out String>?): SignRequest? {
     val content = projection?.getOrNull(0) ?: return null
+    val pay = type == PAY_INVOICE
     return SignRequest(
       id = UUID.randomUUID().toString(),
       clientId = null,
       type = type,
       content = content,
-      pubkey = projection.getOrNull(1)?.takeIf { it.isNotBlank() }?.let(::normalizeKey),
+      amountMsat = if (pay) projection.getOrNull(1)?.toLongOrNull() else null,
+      pubkey = if (pay) null else projection.getOrNull(1)?.takeIf { it.isNotBlank() }?.let(::normalizeKey),
       currentUser = projection.getOrNull(2)?.takeIf { it.isNotBlank() }?.let(::normalizeKey),
       appKey = callingPackage,
       appName = appName(context, callingPackage),
@@ -172,7 +196,8 @@ object Signer {
       (0 until arr.length()).mapNotNull { i ->
         val o = arr.getJSONObject(i)
         val type = o.optString("type")
-        if (type !in TYPES || type == GET_PUBLIC_KEY) null else type to (if (o.has("kind")) o.optInt("kind", -1) else -1)
+        // Payments are never granted up front: they go by the app's budget.
+        if (type !in TYPES || type == GET_PUBLIC_KEY || type == PAY_INVOICE) null else type to (if (o.has("kind")) o.optInt("kind", -1) else -1)
       }.distinct()
     } catch (e: Exception) {
       emptyList()
@@ -194,10 +219,12 @@ object Signer {
 
   fun decide(req: SignRequest): Decision {
     if (appContext?.let(::killSwitch) == true) return Decision.REJECT
-    val unknown = if (isRenew(req)) Decision.REJECT else Decision.ASK
+    // Payments only for apps that are connected already; others hear "no" at once.
+    val unknown = if (isRenew(req) || req.type == PAY_INVOICE) Decision.REJECT else Decision.ASK
     val account = account(req) ?: return unknown
     val app = Store.app(Store.appId(req.appKey, account.pubkey)) ?: return unknown
     if (req.type == GET_PUBLIC_KEY) return Decision.ALLOW
+    if (req.type == PAY_INVOICE) return decidePayment(req, app.id)
     val rule = Store.permission(app.id, req.type, req.kind, scope(req)?.first ?: "")
     // Kinko Gate session checks never ask: they hold while the time chosen for that
     // service runs, and are refused once it ran out or was ended.
@@ -207,6 +234,29 @@ object Signer {
     if (req.type == SIGN_EVENT && req.kind == 22242 && appContext?.let { KinkoPrefs.isWhitelistedAuth(it, req.content) } == true) return Decision.ALLOW
     if (app.policy == "basic" && isBasic(req.type, req.kind)) return Decision.ALLOW
     return Decision.ASK
+  }
+
+  /**
+   * Payments: refused at once when there is nothing to pay with (the app can
+   * fall back to its own wallet) or a rule says no; paid without asking only
+   * inside the app's budget; everything else asks. "Basic actions" never pay.
+   */
+  private fun decidePayment(req: SignRequest, appId: String): Decision {
+    if (Nwc.defaultWallet() == null) return Decision.REJECT
+    val invoice = req.invoice ?: return Decision.REJECT
+    if (invoice.expired()) return Decision.REJECT
+    if (Store.permission(appId, PAY_INVOICE, -1)?.allow == false) return Decision.REJECT
+    if (invoice.amountMsat == null) return Decision.ASK
+    return if (Store.withinBudget(appId, req.paySats)) Decision.ALLOW else Decision.ASK
+  }
+
+  /** Why a payment was refused without asking, so the app can fall back to its own wallet. */
+  fun payRejectReason(req: SignRequest): String = when {
+    appContext?.let(::killSwitch) == true -> "rejected"
+    Nwc.defaultWallet() == null -> "rejected: no wallet"
+    req.invoice == null -> "rejected: not a lightning invoice"
+    req.invoice?.expired() == true -> "rejected: invoice expired"
+    else -> "rejected"
   }
 
   // ---------------------------------------------------------------- execution
@@ -222,6 +272,15 @@ object Signer {
       NIP44_ENCRYPT -> SignOutput(NostrCrypto.nip44Encrypt(req.content, secret, other()))
       NIP44_DECRYPT -> SignOutput(NostrCrypto.nip44Decrypt(req.content, secret, other()))
       DECRYPT_ZAP_EVENT -> SignOutput(NostrCrypto.decryptZapEvent(req.content, secret))
+      PAY_INVOICE -> {
+        val wallet = Nwc.defaultWallet() ?: throw IllegalStateException("No wallet in Kinko")
+        val invoice = req.invoice ?: throw IllegalArgumentException("Not a Lightning invoice")
+        val sats = req.paySats
+        require(sats > 0) { "The payment has no amount" }
+        val preimage = Nwc.pay(wallet, req.content, if (invoice.amountMsat == null) req.amountMsat else null)
+        Store.addSpend(Store.appId(req.appKey, account.pubkey), sats)
+        SignOutput(preimage)
+      }
       else -> throw IllegalArgumentException("Unknown type ${req.type}")
     }
   }
@@ -275,8 +334,10 @@ object Signer {
     } catch (e: Exception) { req.content }
   }
 
-  /** Short text for the log: the event kind or nothing. */
-  fun detail(req: SignRequest): String = if (req.type == SIGN_EVENT) {
-    try { JSONObject(req.content).optString("content").take(120) } catch (e: Exception) { "" }
-  } else ""
+  /** Short text for the log: the event content, the payment, or nothing. */
+  fun detail(req: SignRequest): String = when (req.type) {
+    SIGN_EVENT -> try { JSONObject(req.content).optString("content").take(120) } catch (e: Exception) { "" }
+    PAY_INVOICE -> listOfNotNull("${req.paySats} sats", req.invoice?.description?.takeIf { it.isNotBlank() }?.take(100)).joinToString(" · ")
+    else -> ""
+  }
 }

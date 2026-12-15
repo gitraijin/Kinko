@@ -77,6 +77,28 @@ object Vault {
     save(list)
   }
 
+  /** Encrypts other secrets (NWC connections) with the same Keystore key, Base64 out. */
+  fun seal(text: String): String {
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.ENCRYPT_MODE, key())
+    val ct = cipher.doFinal(text.toByteArray(Charsets.UTF_8))
+    return Base64.encodeToString(cipher.iv + ct, Base64.NO_WRAP)
+  }
+
+  fun unseal(stored: String): String {
+    val blob = Base64.decode(stored, Base64.NO_WRAP)
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, blob, 0, 12))
+    return String(cipher.doFinal(blob, 12, blob.size - 12), Charsets.UTF_8)
+  }
+
+  /** Extra encrypted entries in the vault's preferences ("nwc"). */
+  fun readSealed(entry: String): String? = prefs().getString(entry, null)?.let(::unseal)
+
+  fun writeSealed(entry: String, text: String) {
+    check(prefs().edit().putString(entry, seal(text)).commit()) { "Could not save" }
+  }
+
   private fun save(list: MutableList<Account>) {
     val json = JSONArray()
     for (a in list) {
