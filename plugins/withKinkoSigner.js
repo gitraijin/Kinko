@@ -4,7 +4,7 @@
 // Both classes live in modules/kinko-signer.
 const { withAndroidManifest } = require('expo/config-plugins');
 
-const TYPES = ['GET_PUBLIC_KEY', 'SIGN_EVENT', 'NIP04_ENCRYPT', 'NIP04_DECRYPT', 'NIP44_ENCRYPT', 'NIP44_DECRYPT', 'DECRYPT_ZAP_EVENT'];
+const TYPES = ['GET_PUBLIC_KEY', 'SIGN_EVENT', 'NIP04_ENCRYPT', 'NIP04_DECRYPT', 'NIP44_ENCRYPT', 'NIP44_DECRYPT', 'DECRYPT_ZAP_EVENT', 'PAY_INVOICE'];
 
 module.exports = function withKinkoSigner(config) {
   return withAndroidManifest(config, (cfg) => {

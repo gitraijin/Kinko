@@ -171,7 +171,7 @@ function WalletCard({
     <Card>
       <Row
         title={wallet.name}
-        subtitle={wallet.lud16 ?? shortKey(wallet.pubkey, 8, 6)}
+        subtitle={wallet.lud16 && wallet.lud16 !== wallet.name ? wallet.lud16 : shortKey(wallet.pubkey, 8, 6)}
         right={isDefault ? <Badge label={t('wallets.default')} color={colors.success} /> : undefined}
         onPress={onToggle}
       />

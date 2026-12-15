@@ -26,7 +26,7 @@ class SignerProvider : ContentProvider() {
       when (Signer.decide(req)) {
         Decision.ASK -> null
         Decision.REJECT -> {
-          Signer.account(req)?.let { Store.log(Store.appId(req.appKey, it.pubkey), req.type, req.kind, "auto_rejected") }
+          Signer.account(req)?.let { Store.log(Store.appId(req.appKey, it.pubkey), req.type, req.kind, "auto_rejected", Signer.rejectDetail(req)) }
           MatrixCursor(arrayOf("rejected")).apply { addRow(arrayOf("true")) }
         }
         Decision.ALLOW -> {

@@ -250,6 +250,13 @@ object Signer {
     return if (Store.withinBudget(appId, req.paySats)) Decision.ALLOW else Decision.ASK
   }
 
+  /** What the log says for a request refused without asking. */
+  fun rejectDetail(req: SignRequest): String = when {
+    req.type == PAY_INVOICE -> listOf(detail(req).takeIf { req.invoice != null }, payRejectReason(req).removePrefix("rejected").removePrefix(": ")).filter { !it.isNullOrEmpty() }.joinToString(" · ")
+    isRenew(req) -> detail(req)
+    else -> ""
+  }
+
   /** Why a payment was refused without asking, so the app can fall back to its own wallet. */
   fun payRejectReason(req: SignRequest): String = when {
     appContext?.let(::killSwitch) == true -> "rejected"

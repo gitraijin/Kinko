@@ -96,7 +96,7 @@ object Session {
           }
         }
         Decision.REJECT -> {
-          Signer.account(req)?.let { Store.log(Store.appId(req.appKey, it.pubkey), req.type, req.kind, "auto_rejected") }
+          Signer.account(req)?.let { Store.log(Store.appId(req.appKey, it.pubkey), req.type, req.kind, "auto_rejected", Signer.rejectDetail(req)) }
           done.add(Done(req, null))
         }
         Decision.ASK -> pending.add(req)

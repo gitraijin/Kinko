@@ -421,7 +421,7 @@ object Bunker : RelayPool.Listener {
             reply(null, e.message ?: "error")
           }
           Decision.REJECT -> {
-            Store.log(appId, req.type, req.kind, "auto_rejected", if (Signer.isRenew(req) || pay) Signer.detail(req) else "")
+            Store.log(appId, req.type, req.kind, "auto_rejected", Signer.rejectDetail(req))
             reply(null, if (pay) Signer.payRejectReason(req) else "rejected")
           }
           Decision.ASK -> {
