@@ -16,6 +16,7 @@ description: |
   - Kill switch: reject every request at once
   - Connect an app from the home screen: scan a QR code, paste a link or create a bunker link
   - Several accounts, Nostr profile pictures, nsec backup behind your screen lock, activity log
+  - Wallets (NWC): keeps the Nostr Wallet Connect links of your own wallets (never any money) and pays Lightning invoices for connected apps, within a daily budget per app or after asking you
   - New keys come with 24 recovery words (NIP-06); restore from 12 or 24 words, nsec, hex or ncryptsec
   - Encrypted key backup as ncryptsec (NIP-49), import too
   - Backup file with apps, rules and (optionally) your keys under a password; restore it right from the welcome screen
