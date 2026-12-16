@@ -67,7 +67,7 @@ const log: LogEntry[] = [
     type: 'sign_event',
     kind: 21027,
     result: 'approved',
-    detail: 'Grafana – monitor.raijinhub.com (monitor01) – login from 100.93.55.21',
+    detail: 'Grafana – metrics.raijinhub.dev (kaze01) – login from 100.93.55.21',
   },
   { time: now - 2 * min, appId: 'a1', type: 'sign_event', kind: 7, result: 'auto', detail: '' },
   { time: now - 3 * min, appId: 'a1', type: 'sign_event', kind: 1, result: 'auto', detail: '' },
@@ -107,8 +107,8 @@ const sessions: ActiveSession[] = [
     kind: 21027,
     allow: true,
     until: now + 4 * min,
-    scope: 'login:monitor.raijinhub.com',
-    label: 'Grafana · monitor01',
+    scope: 'login:metrics.raijinhub.dev',
+    label: 'Grafana · kaze01',
   },
   {
     appId: 'a6',
@@ -116,8 +116,8 @@ const sessions: ActiveSession[] = [
     kind: 21027,
     allow: true,
     until: now + 4 * min,
-    scope: 'ssh:mgmt01:raider',
-    label: 'SSH raider@mgmt01',
+    scope: 'ssh:kaminari01:raider',
+    label: 'SSH raider@kaminari01',
   },
   { appId: 'a5', type: 'nip04_decrypt', kind: -1, allow: true, until: now + 20 * 60 * min, scope: '', label: '' },
 ];
@@ -131,22 +131,22 @@ function gatePending(which: 'web' | 'ssh'): PendingRequest[] {
     which === 'ssh'
       ? [
           ['action', 'ssh'],
-          ['target', 'raider@mgmt01'],
+          ['target', 'raider@kaminari01'],
           ['from', '10.0.100.64'],
           ['gate', 'Kinko Gate - RaijinHub'],
           ['challenge', 'a1b2c3d4e5f60718'],
-          ['machine', 'mgmt01'],
+          ['machine', 'kaminari01'],
           ['login', 'raider'],
           ['key', 'SHA256:uHL8ZQe9Yk3vF0mXr6tN\n2wJp4sD1bC7gV9hK5oQr2Tu'],
         ]
       : [
           ['action', 'login'],
-          ['target', 'monitor.raijinhub.com'],
+          ['target', 'metrics.raijinhub.dev'],
           ['from', '100.93.55.21'],
           ['gate', 'Kinko Gate - RaijinHub'],
           ['challenge', 'a1b2c3d4e5f60718'],
           ['service', 'Grafana'],
-          ['machine', 'monitor01'],
+          ['machine', 'kaze01'],
         ];
   const event = {
     kind: 21027,
@@ -154,8 +154,8 @@ function gatePending(which: 'web' | 'ssh'): PendingRequest[] {
     tags,
     content:
       which === 'ssh'
-        ? 'SSH raider@mgmt01 – login from 10.0.100.64 – key SHA256:uHL8ZQe9Yk3vF0mXr6tN2wJp4sD1bC7gV9hK5oQr2Tu'
-        : 'Grafana – monitor.raijinhub.com (monitor01) – login from 100.93.55.21',
+        ? 'SSH raider@kaminari01 – login from 10.0.100.64 – key SHA256:uHL8ZQe9Yk3vF0mXr6tN2wJp4sD1bC7gV9hK5oQr2Tu'
+        : 'Grafana – metrics.raijinhub.dev (kaze01) – login from 100.93.55.21',
   };
   return [
     {
