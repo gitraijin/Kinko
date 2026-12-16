@@ -67,7 +67,7 @@ const log: LogEntry[] = [
     type: 'sign_event',
     kind: 21027,
     result: 'approved',
-    detail: 'Grafana – monitor.raijinhub.com (monitor01) – login from 100.93.249.60',
+    detail: 'Grafana – monitor.raijinhub.com (monitor01) – login from 100.93.55.21',
   },
   { time: now - 2 * min, appId: 'a1', type: 'sign_event', kind: 7, result: 'auto', detail: '' },
   { time: now - 3 * min, appId: 'a1', type: 'sign_event', kind: 1, result: 'auto', detail: '' },
@@ -115,7 +115,7 @@ const sessions: ActiveSession[] = [
     type: 'sign_event',
     kind: 21027,
     allow: true,
-    until: now + 47 * min,
+    until: now + 4 * min,
     scope: 'ssh:mgmt01:raider',
     label: 'SSH raider@mgmt01',
   },
@@ -132,7 +132,7 @@ function gatePending(which: 'web' | 'ssh'): PendingRequest[] {
       ? [
           ['action', 'ssh'],
           ['target', 'raider@mgmt01'],
-          ['from', '10.0.100.118'],
+          ['from', '10.0.100.64'],
           ['gate', 'Kinko Gate - RaijinHub'],
           ['challenge', 'a1b2c3d4e5f60718'],
           ['machine', 'mgmt01'],
@@ -142,7 +142,7 @@ function gatePending(which: 'web' | 'ssh'): PendingRequest[] {
       : [
           ['action', 'login'],
           ['target', 'monitor.raijinhub.com'],
-          ['from', '100.93.249.60'],
+          ['from', '100.93.55.21'],
           ['gate', 'Kinko Gate - RaijinHub'],
           ['challenge', 'a1b2c3d4e5f60718'],
           ['service', 'Grafana'],
@@ -154,8 +154,8 @@ function gatePending(which: 'web' | 'ssh'): PendingRequest[] {
     tags,
     content:
       which === 'ssh'
-        ? 'SSH raider@mgmt01 – login from 10.0.100.118 – key SHA256:uHL8ZQe9Yk3vF0mXr6tN2wJp4sD1bC7gV9hK5oQr2Tu'
-        : 'Grafana – monitor.raijinhub.com (monitor01) – login from 100.93.249.60',
+        ? 'SSH raider@mgmt01 – login from 10.0.100.64 – key SHA256:uHL8ZQe9Yk3vF0mXr6tN2wJp4sD1bC7gV9hK5oQr2Tu'
+        : 'Grafana – monitor.raijinhub.com (monitor01) – login from 100.93.55.21',
   };
   return [
     {
