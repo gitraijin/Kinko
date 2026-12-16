@@ -5,7 +5,7 @@
  */
 import ExpoSecureStore from 'expo-secure-store/build/ExpoSecureStore';
 
-import type { Account, ActiveSession, BunkerState, ConnectedApp, LogEntry, Permission } from './index';
+import type { Account, ActiveSession, BunkerState, ConnectedApp, LogEntry, PendingRequest, Permission } from './index';
 
 // SecureStore has no web version: keep settings (theme, language) in localStorage.
 const store = ExpoSecureStore as Record<string, unknown>;
@@ -56,8 +56,8 @@ const apps: ConnectedApp[] = [
   app('a3', 'com.raijin.fujin', 'Fujin Air', 'basic', 41),
   app('a4', 'nip46:raijinnews', 'RaijinNews', 'manual', 180, relays.slice(0, 1)),
   app('a5', 'com.oxchat.nostr', '0xchat', 'manual', 60 * 26),
-  app('a6', 'nip46:kinko-gate-1', 'Kinko Gate', 'manual', 8, relays.slice(0, 1)),
-  { ...app('a7', 'nip46:kinko-gate-2', 'Kinko Gate', 'manual', 60 * 3, relays.slice(0, 1)), pubkey: accounts[1].pubkey },
+  app('a6', 'nip46:kinko-gate-1', 'Kinko Gate - RaijinHub', 'manual', 8, relays.slice(0, 1)),
+  { ...app('a7', 'nip46:kinko-gate-2', 'Kinko Gate - RaijinHub', 'manual', 60 * 3, relays.slice(0, 1)), pubkey: accounts[1].pubkey },
 ];
 
 const log: LogEntry[] = [
@@ -122,6 +122,62 @@ const sessions: ActiveSession[] = [
   { appId: 'a5', type: 'nip04_decrypt', kind: -1, allow: true, until: now + 20 * 60 * min, scope: '', label: '' },
 ];
 
+/**
+ * A Kinko Gate approval (kind 21027) as a pending request, for screenshots of
+ * the approval screen: /sign?pending=web (a web login) or /sign?pending=ssh.
+ */
+function gatePending(which: 'web' | 'ssh'): PendingRequest[] {
+  const tags: string[][] =
+    which === 'ssh'
+      ? [
+          ['action', 'ssh'],
+          ['target', 'raider@mgmt01'],
+          ['from', '10.0.100.118'],
+          ['gate', 'Kinko Gate - RaijinHub'],
+          ['challenge', 'a1b2c3d4e5f60718'],
+          ['machine', 'mgmt01'],
+          ['login', 'raider'],
+          ['key', 'SHA256:uHL8ZQe9Yk3vF0mXr6tN\n2wJp4sD1bC7gV9hK5oQr2Tu'],
+        ]
+      : [
+          ['action', 'login'],
+          ['target', 'monitor.raijinhub.com'],
+          ['from', '100.93.249.60'],
+          ['gate', 'Kinko Gate - RaijinHub'],
+          ['challenge', 'a1b2c3d4e5f60718'],
+          ['service', 'Grafana'],
+          ['machine', 'monitor01'],
+        ];
+  const event = {
+    kind: 21027,
+    created_at: Math.floor(now / 1000),
+    tags,
+    content:
+      which === 'ssh'
+        ? 'SSH raider@mgmt01 – login from 10.0.100.118 – key SHA256:uHL8ZQe9Yk3vF0mXr6tN2wJp4sD1bC7gV9hK5oQr2Tu'
+        : 'Grafana – monitor.raijinhub.com (monitor01) – login from 100.93.249.60',
+  };
+  return [
+    {
+      id: `demo-gate-${which}`,
+      type: 'sign_event',
+      kind: 21027,
+      content: JSON.stringify(event),
+      pubkey: null,
+      appKey: 'nip46:kinko-gate-1',
+      appName: 'Kinko Gate - RaijinHub',
+      web: false,
+      bunker: true,
+      account: main,
+      accountUnknown: false,
+      connected: true,
+      permissions: [],
+      receivedAt: now,
+      payment: null,
+    },
+  ];
+}
+
 const impl: Record<string, (...args: never[]) => unknown> = {
   getAccounts: async () => accounts,
   getApps: async () => apps,
@@ -133,7 +189,11 @@ const impl: Record<string, (...args: never[]) => unknown> = {
   basicKinds: () => [1, 4, 5, 6, 7, 9, 11, 14, 16, 1111, 9734, 9735, 22242, 24133, 30023],
   getAppInfo: async () => null,
   getBunker: async () => bunker,
-  getPending: async () => [],
+  getPending: async () => {
+    if (typeof window === 'undefined') return [];
+    const which = new URLSearchParams(window.location.search).get('pending');
+    return which === 'web' || which === 'ssh' ? gatePending(which) : [];
+  },
   getWallets: async () => [
     {
       id: 'w1',

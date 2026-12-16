@@ -506,7 +506,7 @@ const useStyles = makeStyles((c) =>
     gateTitle: { fontFamily: fonts.bold },
     gateRow: { flexDirection: 'row', gap: space.sm, alignItems: 'baseline' },
     gateLabel: { width: 96 },
-    gateValue: { flex: 1 },
+    gateValue: { flex: 1, wordWrap: 'break-word' },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.md, padding: space.lg, backgroundColor: c.bg },
     centerText: { textAlign: 'center' },
     appHeader: { alignItems: 'center', gap: space.sm, paddingTop: space.lg },

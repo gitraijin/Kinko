@@ -36,6 +36,9 @@ images:
   - ./assets/zapstore/07-home-nostr.png
   - ./assets/zapstore/02-connect.png
   - ./assets/zapstore/03-approve.png
+  - ./assets/zapstore/13-approve-gate-web.png
+  - ./assets/zapstore/14-approve-gate-ssh.png
+  - ./assets/zapstore/15-sessions-extend.png
   - ./assets/zapstore/09-bunker-light.png
   - ./assets/zapstore/08-app-mono.png
   - ./assets/zapstore/10-activity-oled.png
