@@ -178,8 +178,78 @@ function gatePending(which: 'web' | 'ssh'): PendingRequest[] {
   ];
 }
 
+const search = () => new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+
+/** ?scene=fresh: no account yet (the welcome screen) until "Create a key" is pressed. */
+let fresh = search().get('scene') === 'fresh';
+
+/** ?scene=guide: one account, only the three apps of the website's login guide, no sessions. */
+if (search().get('scene') === 'guide') {
+  accounts.splice(1);
+  const keep = ['a2', 'a3', 'a4'];
+  apps.splice(0, apps.length, ...apps.filter((a) => keep.includes(a.id)).map((a) => ({ ...a, policy: 'basic' as const })));
+  sessions.splice(0);
+}
+
+/**
+ * A NIP-55 login from Fujin Air on the same phone (get_public_key), for
+ * screenshots of the connect screen: /sign?pending=fujin.
+ */
+function fujinConnect(): PendingRequest[] {
+  return [
+    {
+      id: 'demo-connect-fujin',
+      type: 'get_public_key',
+      kind: -1,
+      content: '',
+      pubkey: null,
+      appKey: 'com.raijin.fujin',
+      appName: 'Fujin Air',
+      web: false,
+      bunker: false,
+      account: null,
+      accountUnknown: false,
+      connected: false,
+      permissions: [
+        { type: 'sign_event', kind: 1 },
+        { type: 'sign_event', kind: 7 },
+        { type: 'nip44_decrypt', kind: -1 },
+        { type: 'nip44_encrypt', kind: -1 },
+      ],
+      receivedAt: now,
+      payment: null,
+    },
+  ];
+}
+
+/** Reads a nostrconnect:// link like the native parser (no secret check, nothing is sent). */
+function parseNostrConnect(uri: string) {
+  const url = new URL(uri.trim().replace(/^nostrconnect:\/\//, 'https://x/'));
+  const q = url.searchParams;
+  return {
+    client: url.pathname.slice(1),
+    relays: q.getAll('relay'),
+    name: q.get('name'),
+    url: q.get('url'),
+    hasSecret: q.has('secret'),
+    previous: null,
+    permissions: (q.get('perms') ?? '')
+      .split(',')
+      .filter(Boolean)
+      .map((p) => {
+        const [type, kind] = p.split(':');
+        return { type, kind: kind ? Number(kind) : -1 };
+      }),
+  };
+}
+
 const impl: Record<string, (...args: never[]) => unknown> = {
-  getAccounts: async () => accounts,
+  getAccounts: async () => (fresh ? [] : accounts),
+  createAccount: async () => {
+    fresh = false;
+    return accounts[0];
+  },
+  parseNostrConnect: async (uri: string) => parseNostrConnect(uri),
   getApps: async () => apps,
   getApp: async (id: string) => apps.find((a) => a.id === id) ?? null,
   getPermissions: async (appId: string) => [...permissions, ...sessions.filter((x) => x.appId === appId)],
@@ -191,7 +261,8 @@ const impl: Record<string, (...args: never[]) => unknown> = {
   getBunker: async () => bunker,
   getPending: async () => {
     if (typeof window === 'undefined') return [];
-    const which = new URLSearchParams(window.location.search).get('pending');
+    const which = search().get('pending');
+    if (which === 'fujin') return fujinConnect();
     return which === 'web' || which === 'ssh' ? gatePending(which) : [];
   },
   getWallets: async () => [
