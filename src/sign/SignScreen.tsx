@@ -29,6 +29,8 @@ function rememberOptions(choice: RememberChoice): { remember: Remember; until: n
 export function SignScreen() {
   const [pending, setPending] = useState<PendingRequest[] | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  // Something was decided here: an empty queue now means "done", not "loading".
+  const [decided, setDecided] = useState(false);
 
   useEffect(() => {
     const refresh = () =>
@@ -36,6 +38,7 @@ export function SignScreen() {
         .then(([p, a]) => {
           setAccounts(a);
           setPending(p);
+          if (p.length) setDecided(true);
         })
         .catch(() => setPending((p) => p ?? []));
     refresh();
@@ -43,6 +46,8 @@ export function SignScreen() {
     return () => sub?.remove();
   }, []);
 
+  // After NIP-46 approvals the screen stays a few seconds: a follow-up request shows up here.
+  if (pending?.length === 0 && decided) return <Done />;
   if (pending === null || pending.length === 0) return <Waiting />;
   if (accounts.length === 0) return <NoAccount requests={pending} />;
   const first = pending[0];
@@ -67,6 +72,18 @@ function Waiting() {
     <View style={s.center}>
       <BrandMark size={72} color={colors.primary} />
       <ActivityIndicator color={colors.primary} />
+    </View>
+  );
+}
+
+function Done() {
+  const s = useStyles();
+  const { colors } = useTheme();
+  const { t } = usePreferences();
+  return (
+    <View style={s.center}>
+      <BrandMark size={72} color={colors.primary} />
+      <Title style={s.centerText}>✓ {t('sign.done')}</Title>
     </View>
   );
 }

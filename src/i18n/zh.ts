@@ -66,6 +66,9 @@ export const zh: Record<StringKey, string> = {
   'session.extendTitle': '更多时间',
   'session.endsAt': '直到 {time}',
   'session.hint': '点按计时器可延长或结束。下拉刷新。',
+  'home.pending': '等待你处理',
+  'home.pendingHint': '点按以决定。未答复的请求在 3 分钟后失效。',
+  'home.pendingLeft': '剩余 {time}',
   'activity.byApp': '按应用',
   'activity.timeline': '时间线',
   'activity.entries': '{n} 条',
@@ -165,6 +168,7 @@ export const zh: Record<StringKey, string> = {
   'sign.webHint': '结果会返回网站或复制到剪贴板。',
   'sign.dangerous': '这会修改你的资料、关注、中继或删除内容。请仔细检查。',
   'sign.more': '还有 {n} 个请求在等待',
+  'sign.done': '完成',
   'sign.unlock': '用屏幕锁确认',
 
   'settings.title': '设置',

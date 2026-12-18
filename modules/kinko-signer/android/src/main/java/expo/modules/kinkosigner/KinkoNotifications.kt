@@ -56,6 +56,9 @@ object KinkoNotifications {
       .setStyle(Notification.BigTextStyle().bigText(text))
       .setCategory(Notification.CATEGORY_MESSAGE)
       .setAutoCancel(true)
+      .setShowWhen(true)
+      // The request is dropped after this; the notification goes with it.
+      .setTimeoutAfter(Session.BUNKER_EXPIRY)
       .setContentIntent(approvalIntent(context))
       .build()
     notify(context, req.id.hashCode(), n)

@@ -65,6 +65,9 @@ export const fr: Record<StringKey, string> = {
   'session.extendTitle': 'Plus de temps',
   'session.endsAt': 'jusqu’à {time}',
   'session.hint': 'Touchez un minuteur pour plus de temps ou pour terminer. Tirez vers le bas pour actualiser.',
+  'home.pending': 'En attente de vous',
+  'home.pendingHint': 'Touchez pour décider. Les demandes sans réponse expirent après 3 minutes.',
+  'home.pendingLeft': 'encore {time}',
   'activity.byApp': 'Par app',
   'activity.timeline': 'Chronologie',
   'activity.entries': '{n} entrées',
@@ -164,6 +167,7 @@ export const fr: Record<StringKey, string> = {
   'sign.webHint': 'La réponse retourne au site web ou dans le presse-papiers.',
   'sign.dangerous': 'Cela modifie ton profil, tes abonnements, tes relais ou supprime quelque chose. Vérifie bien.',
   'sign.more': '{n} autres demandes en attente',
+  'sign.done': 'Terminé',
   'sign.unlock': 'Confirme avec le verrouillage de l’écran',
 
   'settings.title': 'Réglages',

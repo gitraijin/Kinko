@@ -643,6 +643,16 @@ class KinkoSignerModule : Module() {
       Session.pending().map(::request)
     }
 
+    /** Opens the approval screen with the waiting NIP-46 requests (like the notification). */
+    AsyncFunction("openPending") {
+      val ctx = ready()
+      ctx.startActivity(
+        android.content.Intent(ctx, SignActivity::class.java)
+          .setAction(SignActivity.ACTION_PENDING)
+          .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
+      )
+    }
+
     AsyncFunction("approve") { ids: List<String>, options: Map<String, Any?> ->
       val ctx = ready()
       @Suppress("UNCHECKED_CAST")

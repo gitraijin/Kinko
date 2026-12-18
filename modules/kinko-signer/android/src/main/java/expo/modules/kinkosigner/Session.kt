@@ -58,7 +58,14 @@ object Session {
   }
 
   /** NIP-46 apps stop waiting after a while; older requests are answered with "timeout". */
-  private const val BUNKER_EXPIRY = 3 * 60_000L
+  const val BUNKER_EXPIRY = 3 * 60_000L
+
+  /**
+   * After NIP-46 approvals the screen stays this long: Kinko Gate often sends the
+   * next request right after the first (a session to renew, the next login), and
+   * it should show up here, not only as a notification that is easy to miss.
+   */
+  private const val LINGER_MS = 4_000L
 
   fun pending(): List<SignRequest> {
     val expired: List<SignRequest>
@@ -270,7 +277,15 @@ object Session {
       val intent = if (last.output != null) resultIntent(a, last) else Intent()
       a.setResult(Activity.RESULT_OK, intent.putExtra("results", results.toString()))
     }
-    a.finish()
+    // An app waits for its result: close at once. Only NIP-46 answers: stay a moment.
+    if (apps.isNotEmpty() || web.isNotEmpty()) {
+      a.finish()
+      return
+    }
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+      val idle = synchronized(this) { pending.isEmpty() && running == 0 && activity?.get() === a }
+      if (idle && !a.isFinishing) a.finish()
+    }, LINGER_MS)
   }
 
   private fun resultIntent(a: SignActivity, d: Done): Intent = Intent().apply {

@@ -218,6 +218,8 @@ declare class KinkoSignerModule extends NativeModule<Events> {
   setBudget(appId: string, perPayment: number, perDay: number): Promise<void>;
 
   getPending(): Promise<PendingRequest[]>;
+  /** Opens the approval screen with the waiting NIP-46 requests. */
+  openPending(): Promise<void>;
   approve(ids: string[], options: ApproveOptions): Promise<string[]>;
   reject(ids: string[], options: { remember?: Remember; until?: number }): Promise<void>;
 }

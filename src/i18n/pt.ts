@@ -66,6 +66,9 @@ export const pt: Record<StringKey, string> = {
   'session.extendTitle': 'Mais tempo',
   'session.endsAt': 'até {time}',
   'session.hint': 'Toque num temporizador para mais tempo ou para terminar. Puxe para baixo para atualizar.',
+  'home.pending': 'À sua espera',
+  'home.pendingHint': 'Toque para decidir. Pedidos sem resposta expiram após 3 minutos.',
+  'home.pendingLeft': 'faltam {time}',
   'activity.byApp': 'Por app',
   'activity.timeline': 'Linha do tempo',
   'activity.entries': '{n} entradas',
@@ -165,6 +168,7 @@ export const pt: Record<StringKey, string> = {
   'sign.webHint': 'A resposta volta ao site ou vai para a área de transferência.',
   'sign.dangerous': 'Isto altera o teu perfil, os teus seguidos, os relays ou elimina algo. Verifica bem.',
   'sign.more': 'mais {n} pedidos à espera',
+  'sign.done': 'Feito',
   'sign.unlock': 'Confirma com o bloqueio de ecrã',
 
   'settings.title': 'Definições',

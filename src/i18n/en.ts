@@ -64,6 +64,9 @@ export const en = {
   'session.extendTitle': 'More time',
   'session.endsAt': 'until {time}',
   'session.hint': 'Tap a timer for more time or to end it. Pull down to refresh.',
+  'home.pending': 'Waiting for you',
+  'home.pendingHint': 'Tap to decide. Unanswered requests expire after 3 minutes.',
+  'home.pendingLeft': '{time} left',
   'activity.byApp': 'By app',
   'activity.timeline': 'Timeline',
   'activity.entries': '{n} entries',
@@ -163,6 +166,7 @@ export const en = {
   'sign.webHint': 'The answer goes back to the website or into the clipboard.',
   'sign.dangerous': 'This changes your profile, follows, relays or deletes something. Check carefully.',
   'sign.more': '{n} more requests waiting',
+  'sign.done': 'Done',
   'sign.unlock': 'Confirm with your screen lock',
 
   'settings.title': 'Settings',

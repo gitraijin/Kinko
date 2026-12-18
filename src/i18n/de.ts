@@ -65,6 +65,9 @@ export const de: Record<StringKey, string> = {
   'session.extendTitle': 'Mehr Zeit',
   'session.endsAt': 'bis {time}',
   'session.hint': 'Timer antippen für mehr Zeit oder zum Beenden. Nach unten ziehen zum Aktualisieren.',
+  'home.pending': 'Wartet auf dich',
+  'home.pendingHint': 'Antippen zum Entscheiden. Unbeantwortete Anfragen verfallen nach 3 Minuten.',
+  'home.pendingLeft': 'noch {time}',
   'activity.byApp': 'Nach App',
   'activity.timeline': 'Verlauf',
   'activity.entries': '{n} Einträge',
@@ -164,6 +167,7 @@ export const de: Record<StringKey, string> = {
   'sign.webHint': 'Die Antwort geht zurück an die Website oder in die Zwischenablage.',
   'sign.dangerous': 'Das ändert dein Profil, deine Folgen-Liste, Relays oder löscht etwas. Genau prüfen.',
   'sign.more': 'noch {n} weitere Anfragen',
+  'sign.done': 'Erledigt',
   'sign.unlock': 'Mit der Displaysperre bestätigen',
 
   'settings.title': 'Einstellungen',

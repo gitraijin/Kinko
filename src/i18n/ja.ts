@@ -65,6 +65,9 @@ export const ja: Record<StringKey, string> = {
   'session.extendTitle': '時間を延長',
   'session.endsAt': '{time} まで',
   'session.hint': 'タイマーをタップして延長または終了。下に引いて更新。',
+  'home.pending': 'あなたの判断待ち',
+  'home.pendingHint': 'タップして判断。未回答のリクエストは3分で期限切れになります。',
+  'home.pendingLeft': '残り {time}',
   'activity.byApp': 'アプリ別',
   'activity.timeline': 'タイムライン',
   'activity.entries': '{n} 件',
@@ -164,6 +167,7 @@ export const ja: Record<StringKey, string> = {
   'sign.webHint': '結果はWebサイトに戻るか、クリップボードにコピーされます。',
   'sign.dangerous': 'プロフィール、フォロー、リレーの変更、または削除です。よく確認してください。',
   'sign.more': 'ほかに{n}件のリクエストが待機中',
+  'sign.done': '完了',
   'sign.unlock': '画面ロックで確認',
 
   'settings.title': '設定',

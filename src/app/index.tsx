@@ -6,6 +6,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppIcon } from '@/components/AppIcon';
 import { Avatar } from '@/components/Avatar';
 import { BrandMark } from '@/components/BrandMark';
+import { PendingCard } from '@/components/PendingCard';
 import { SessionTimer } from '@/components/SessionTimer';
 import { Badge, Button, Card, Dim, ErrorText, IconButton, Label, Row, Screen, Title, Txt } from '@/components/ui';
 import { useBunker } from '@/lib/bunker';
@@ -115,6 +116,8 @@ export default function Home() {
         <IconButton glyph="◷" label={t('home.activity')} onPress={() => router.push('/activity')} />
         <IconButton glyph="⚙" label={t('home.settings')} onPress={() => router.push('/settings')} />
       </View>
+
+      <PendingCard />
 
       <Card style={s.accountCard}>
         <Row

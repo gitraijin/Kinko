@@ -65,6 +65,9 @@ export const ru: Record<StringKey, string> = {
   'session.extendTitle': 'Больше времени',
   'session.endsAt': 'до {time}',
   'session.hint': 'Нажмите на таймер, чтобы продлить или завершить. Потяните вниз для обновления.',
+  'home.pending': 'Ждёт вашего решения',
+  'home.pendingHint': 'Нажмите, чтобы решить. Запросы без ответа истекают через 3 минуты.',
+  'home.pendingLeft': 'осталось {time}',
   'activity.byApp': 'По приложениям',
   'activity.timeline': 'Хронология',
   'activity.entries': 'записей: {n}',
@@ -164,6 +167,7 @@ export const ru: Record<StringKey, string> = {
   'sign.webHint': 'Ответ вернётся на сайт или в буфер обмена.',
   'sign.dangerous': 'Это меняет твой профиль, подписки, релеи или что-то удаляет. Проверь внимательно.',
   'sign.more': 'ещё запросов в очереди: {n}',
+  'sign.done': 'Готово',
   'sign.unlock': 'Подтверди блокировкой экрана',
 
   'settings.title': 'Настройки',
