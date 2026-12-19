@@ -156,7 +156,9 @@ function Connect({ request, accounts, more }: { request: PendingRequest; account
   const s = useStyles();
   const guard = useGuard();
   const [account, setAccount] = useState(request.account ?? accounts[0].pubkey);
-  const [policy, setPolicy] = useState<Policy>('basic');
+  const [chosenPolicy, setPolicy] = useState<Policy | null>(null);
+  // Connected before: keep that account's policy unless the user changes it here.
+  const policy = chosenPolicy ?? request.policies?.[account] ?? 'basic';
   const [granted, setGranted] = useState(() => new Set(request.permissions.map((_, i) => i)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -217,6 +217,15 @@ object Signer {
     return if (req.type == GET_PUBLIC_KEY) Vault.accounts().firstOrNull() else null
   }
 
+  /**
+   * A login on the approval screen where the app named no account and there are
+   * several to choose from: always ask, also when the app is connected already.
+   * Otherwise it could never add a second account (the first one came back at once).
+   */
+  fun asksAccount(req: SignRequest): Boolean =
+    req.type == GET_PUBLIC_KEY && req.currentUser == null && req.bunker == null &&
+      appContext?.let(::killSwitch) != true && Vault.accounts().size > 1
+
   fun decide(req: SignRequest): Decision {
     if (appContext?.let(::killSwitch) == true) return Decision.REJECT
     // Payments only for apps that are connected already; others hear "no" at once.

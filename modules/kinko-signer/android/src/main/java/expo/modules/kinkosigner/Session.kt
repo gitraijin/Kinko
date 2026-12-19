@@ -83,7 +83,7 @@ object Session {
   /** A new request from the intent: answered at once if the rules allow, else queued. */
   fun accept(context: Context, req: SignRequest) {
     synchronized(this) {
-      when (Signer.decide(req)) {
+      when (if (Signer.asksAccount(req)) Decision.ASK else Signer.decide(req)) {
         Decision.ALLOW -> if (req.type == Signer.PAY_INVOICE) {
           // The wallet needs seconds: not on the main thread.
           running++

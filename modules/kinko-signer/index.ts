@@ -60,6 +60,8 @@ export type PendingRequest = {
   /** The client asked for an account that is not in Kinko. */
   accountUnknown: boolean;
   connected: boolean;
+  /** get_public_key: the policy of each account this app is connected with already. */
+  policies?: Record<string, Policy>;
   permissions: { type: SignType; kind: number }[];
   receivedAt: number;
   /** pay_invoice only. */

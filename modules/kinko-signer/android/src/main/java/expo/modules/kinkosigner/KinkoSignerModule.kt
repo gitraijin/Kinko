@@ -58,6 +58,8 @@ class KinkoSignerModule : Module() {
       "account" to account?.pubkey,
       "accountUnknown" to (r.currentUser != null && account == null),
       "connected" to (account != null && Store.app(Store.appId(r.appKey, account.pubkey)) != null),
+      // Login again: how each connected account was set up, so the screen keeps it.
+      "policies" to (if (r.type == Signer.GET_PUBLIC_KEY) Store.appsFor(r.appKey).associate { it.pubkey to it.policy } else emptyMap()),
       "permissions" to Signer.requestedPermissions(r.permissions).map { mapOf("type" to it.first, "kind" to it.second) },
       "receivedAt" to r.receivedAt.toDouble(),
       "payment" to if (r.type != Signer.PAY_INVOICE) null else {
