@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Arka plan hizmeti</string>
+  <string name="kinko_channel_requests">İmza istekleri</string>
+  <string name="kinko_service_title">Kinko arka planda çalışıyor</string>
+  <string name="kinko_relays_connected">%2$d aktarıcıdan %1$d tanesi bağlı</string>
+  <string name="kinko_kill_active">Acil durdurma açık: her istek reddediliyor</string>
+  <string name="kinko_action_reconnect">Yeniden bağlan</string>
+  <string name="kinko_action_kill_on">Acil durdurmayı aç</string>
+  <string name="kinko_action_kill_off">Acil durdurmayı kapat</string>
+  <string name="kinko_action_stop">Hizmeti durdur</string>
+  <string name="kinko_request_title">%1$s şunu istiyor</string>
+  <string name="kinko_request_sign">imzalama: tür %1$d</string>
+  <string name="kinko_request_encrypt">bir mesajı şifreleme</string>
+  <string name="kinko_request_decrypt">bir mesajın şifresini çözme</string>
+  <string name="kinko_request_pay">%1$d sats ödeme</string>
+  <string name="kinko_request_other">anahtarını kullanma</string>
+  <string name="kinko_request_tap">Onaylamak veya reddetmek için dokun</string>
+  <string name="kinko_connected_title">%1$s bağlandı</string>
+  <string name="kinko_connected_text">Bunker üzerinden NIP-46 bağlantısı</string>
+</resources>

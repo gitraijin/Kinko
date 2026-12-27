@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Υπηρεσία παρασκηνίου</string>
+  <string name="kinko_channel_requests">Αιτήματα υπογραφής</string>
+  <string name="kinko_service_title">Το Kinko εκτελείται στο παρασκήνιο</string>
+  <string name="kinko_relays_connected">Συνδεδεμένα relay: %1$d από %2$d</string>
+  <string name="kinko_kill_active">Διακόπτης ανάγκης ενεργός: κάθε αίτημα απορρίπτεται</string>
+  <string name="kinko_action_reconnect">Επανασύνδεση</string>
+  <string name="kinko_action_kill_on">Ενεργοποίηση διακόπτη ανάγκης</string>
+  <string name="kinko_action_kill_off">Απενεργοποίηση διακόπτη ανάγκης</string>
+  <string name="kinko_action_stop">Διακοπή υπηρεσίας</string>
+  <string name="kinko_request_title">Αίτημα από %1$s</string>
+  <string name="kinko_request_sign">υπογραφή: είδος %1$d</string>
+  <string name="kinko_request_encrypt">κρυπτογράφηση μηνύματος</string>
+  <string name="kinko_request_decrypt">αποκρυπτογράφηση μηνύματος</string>
+  <string name="kinko_request_pay">πληρωμή %1$d sats</string>
+  <string name="kinko_request_other">χρήση του κλειδιού σου</string>
+  <string name="kinko_request_tap">Πάτησε για έγκριση ή απόρριψη</string>
+  <string name="kinko_connected_title">Συνδέθηκε: %1$s</string>
+  <string name="kinko_connected_text">Σύνδεση NIP-46 μέσω bunker</string>
+</resources>

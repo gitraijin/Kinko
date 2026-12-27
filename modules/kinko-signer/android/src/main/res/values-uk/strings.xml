@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Фонова служба</string>
+  <string name="kinko_channel_requests">Запити на підпис</string>
+  <string name="kinko_service_title">Kinko працює у фоні</string>
+  <string name="kinko_relays_connected">Підключені релеї: %1$d з %2$d</string>
+  <string name="kinko_kill_active">Аварійний вимикач увімкнено: кожен запит відхиляється</string>
+  <string name="kinko_action_reconnect">Підключитися знову</string>
+  <string name="kinko_action_kill_on">Увімкнути аварійний вимикач</string>
+  <string name="kinko_action_kill_off">Вимкнути аварійний вимикач</string>
+  <string name="kinko_action_stop">Зупинити службу</string>
+  <string name="kinko_request_title">%1$s хоче</string>
+  <string name="kinko_request_sign">підписати: тип %1$d</string>
+  <string name="kinko_request_encrypt">зашифрувати повідомлення</string>
+  <string name="kinko_request_decrypt">розшифрувати повідомлення</string>
+  <string name="kinko_request_pay">заплатити %1$d sats</string>
+  <string name="kinko_request_other">використати твій ключ</string>
+  <string name="kinko_request_tap">Торкнись, щоб схвалити або відхилити</string>
+  <string name="kinko_connected_title">Підключено: %1$s</string>
+  <string name="kinko_connected_text">З’єднання NIP-46 через бункер</string>
+</resources>

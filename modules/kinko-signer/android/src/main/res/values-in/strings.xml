@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Layanan latar belakang</string>
+  <string name="kinko_channel_requests">Permintaan tanda tangan</string>
+  <string name="kinko_service_title">Kinko berjalan di latar belakang</string>
+  <string name="kinko_relays_connected">%1$d dari %2$d relay terhubung</string>
+  <string name="kinko_kill_active">Sakelar darurat aktif: setiap permintaan ditolak</string>
+  <string name="kinko_action_reconnect">Hubungkan ulang</string>
+  <string name="kinko_action_kill_on">Aktifkan sakelar darurat</string>
+  <string name="kinko_action_kill_off">Matikan sakelar darurat</string>
+  <string name="kinko_action_stop">Hentikan layanan</string>
+  <string name="kinko_request_title">%1$s ingin</string>
+  <string name="kinko_request_sign">menandatangani: jenis %1$d</string>
+  <string name="kinko_request_encrypt">mengenkripsi pesan</string>
+  <string name="kinko_request_decrypt">mendekripsi pesan</string>
+  <string name="kinko_request_pay">membayar %1$d sats</string>
+  <string name="kinko_request_other">memakai kuncimu</string>
+  <string name="kinko_request_tap">Ketuk untuk menyetujui atau menolak</string>
+  <string name="kinko_connected_title">%1$s terhubung</string>
+  <string name="kinko_connected_text">Koneksi NIP-46 lewat bunker</string>
+</resources>

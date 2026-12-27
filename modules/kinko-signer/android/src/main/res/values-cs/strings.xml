@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Služba na pozadí</string>
+  <string name="kinko_channel_requests">Žádosti o podpis</string>
+  <string name="kinko_service_title">Kinko běží na pozadí</string>
+  <string name="kinko_relays_connected">Připojené relaye: %1$d z %2$d</string>
+  <string name="kinko_kill_active">Nouzové vypnutí zapnuté: každá žádost se odmítá</string>
+  <string name="kinko_action_reconnect">Znovu připojit</string>
+  <string name="kinko_action_kill_on">Zapnout nouzové vypnutí</string>
+  <string name="kinko_action_kill_off">Vypnout nouzové vypnutí</string>
+  <string name="kinko_action_stop">Zastavit službu</string>
+  <string name="kinko_request_title">%1$s chce</string>
+  <string name="kinko_request_sign">podepsat: druh %1$d</string>
+  <string name="kinko_request_encrypt">zašifrovat zprávu</string>
+  <string name="kinko_request_decrypt">dešifrovat zprávu</string>
+  <string name="kinko_request_pay">zaplatit %1$d sats</string>
+  <string name="kinko_request_other">použít tvůj klíč</string>
+  <string name="kinko_request_tap">Klepnutím schválíš nebo odmítneš</string>
+  <string name="kinko_connected_title">Připojeno: %1$s</string>
+  <string name="kinko_connected_text">Spojení NIP-46 přes bunker</string>
+</resources>

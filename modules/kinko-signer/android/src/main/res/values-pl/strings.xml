@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Usługa w tle</string>
+  <string name="kinko_channel_requests">Prośby o podpis</string>
+  <string name="kinko_service_title">Kinko działa w tle</string>
+  <string name="kinko_relays_connected">Połączone przekaźniki: %1$d z %2$d</string>
+  <string name="kinko_kill_active">Wyłącznik awaryjny włączony: każda prośba jest odrzucana</string>
+  <string name="kinko_action_reconnect">Połącz ponownie</string>
+  <string name="kinko_action_kill_on">Włącz wyłącznik awaryjny</string>
+  <string name="kinko_action_kill_off">Wyłącz wyłącznik awaryjny</string>
+  <string name="kinko_action_stop">Zatrzymaj usługę</string>
+  <string name="kinko_request_title">%1$s chce</string>
+  <string name="kinko_request_sign">podpisać: rodzaj %1$d</string>
+  <string name="kinko_request_encrypt">zaszyfrować wiadomość</string>
+  <string name="kinko_request_decrypt">odszyfrować wiadomość</string>
+  <string name="kinko_request_pay">zapłacić %1$d sats</string>
+  <string name="kinko_request_other">użyć twojego klucza</string>
+  <string name="kinko_request_tap">Dotknij, aby zatwierdzić lub odrzucić</string>
+  <string name="kinko_connected_title">Połączono: %1$s</string>
+  <string name="kinko_connected_text">Połączenie NIP-46 przez bunkier</string>
+</resources>

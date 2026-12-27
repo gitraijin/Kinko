@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Dịch vụ nền</string>
+  <string name="kinko_channel_requests">Yêu cầu ký</string>
+  <string name="kinko_service_title">Kinko đang chạy trong nền</string>
+  <string name="kinko_relays_connected">Đã kết nối %1$d trên %2$d relay</string>
+  <string name="kinko_kill_active">Ngắt khẩn cấp đang bật: mọi yêu cầu đều bị từ chối</string>
+  <string name="kinko_action_reconnect">Kết nối lại</string>
+  <string name="kinko_action_kill_on">Bật ngắt khẩn cấp</string>
+  <string name="kinko_action_kill_off">Tắt ngắt khẩn cấp</string>
+  <string name="kinko_action_stop">Dừng dịch vụ</string>
+  <string name="kinko_request_title">%1$s muốn</string>
+  <string name="kinko_request_sign">ký: loại %1$d</string>
+  <string name="kinko_request_encrypt">mã hóa một tin nhắn</string>
+  <string name="kinko_request_decrypt">giải mã một tin nhắn</string>
+  <string name="kinko_request_pay">trả %1$d sats</string>
+  <string name="kinko_request_other">dùng khóa của bạn</string>
+  <string name="kinko_request_tap">Chạm để chấp thuận hoặc từ chối</string>
+  <string name="kinko_connected_title">%1$s đã kết nối</string>
+  <string name="kinko_connected_text">Kết nối NIP-46 qua bunker</string>
+</resources>

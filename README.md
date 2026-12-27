@@ -43,7 +43,7 @@ relays), so apps whose button says "log in with Amber" work with Kinko too.
   fingerprint as an alternative)
 - Feedback link and update check (raijinhub.com/kinko/version.json)
 - Kumo style (Space Grotesk, soft filled cards and pills) with themes and accent colors
-- Nine languages
+- 21 languages
 
 ## Security
 

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Pozadinska usluga</string>
+  <string name="kinko_channel_requests">Zahtjevi za potpis</string>
+  <string name="kinko_service_title">Kinko radi u pozadini</string>
+  <string name="kinko_relays_connected">Povezani releji: %1$d od %2$d</string>
+  <string name="kinko_kill_active">Sigurnosni prekidač uključen: svaki se zahtjev odbija</string>
+  <string name="kinko_action_reconnect">Ponovno poveži</string>
+  <string name="kinko_action_kill_on">Uključi sigurnosni prekidač</string>
+  <string name="kinko_action_kill_off">Isključi sigurnosni prekidač</string>
+  <string name="kinko_action_stop">Zaustavi uslugu</string>
+  <string name="kinko_request_title">%1$s želi</string>
+  <string name="kinko_request_sign">potpisati: vrsta %1$d</string>
+  <string name="kinko_request_encrypt">šifrirati poruku</string>
+  <string name="kinko_request_decrypt">dešifrirati poruku</string>
+  <string name="kinko_request_pay">platiti %1$d sats</string>
+  <string name="kinko_request_other">koristiti tvoj ključ</string>
+  <string name="kinko_request_tap">Dodirni za odobrenje ili odbijanje</string>
+  <string name="kinko_connected_title">Povezano: %1$s</string>
+  <string name="kinko_connected_text">NIP-46 veza putem bunkera</string>
+</resources>

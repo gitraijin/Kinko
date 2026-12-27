@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Bakgrundstjänst</string>
+  <string name="kinko_channel_requests">Signeringsförfrågningar</string>
+  <string name="kinko_service_title">Kinko körs i bakgrunden</string>
+  <string name="kinko_relays_connected">%1$d av %2$d reläer anslutna</string>
+  <string name="kinko_kill_active">Nödstopp på: varje förfrågan avvisas</string>
+  <string name="kinko_action_reconnect">Anslut igen</string>
+  <string name="kinko_action_kill_on">Slå på nödstopp</string>
+  <string name="kinko_action_kill_off">Stäng av nödstopp</string>
+  <string name="kinko_action_stop">Stoppa tjänsten</string>
+  <string name="kinko_request_title">%1$s vill</string>
+  <string name="kinko_request_sign">signera: typ %1$d</string>
+  <string name="kinko_request_encrypt">kryptera ett meddelande</string>
+  <string name="kinko_request_decrypt">dekryptera ett meddelande</string>
+  <string name="kinko_request_pay">betala %1$d sats</string>
+  <string name="kinko_request_other">använda din nyckel</string>
+  <string name="kinko_request_tap">Tryck för att godkänna eller avvisa</string>
+  <string name="kinko_connected_title">%1$s ansluten</string>
+  <string name="kinko_connected_text">NIP-46-anslutning via bunker</string>
+</resources>

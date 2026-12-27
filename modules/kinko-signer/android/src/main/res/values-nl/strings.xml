@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kinko_channel_service">Achtergronddienst</string>
+  <string name="kinko_channel_requests">Ondertekenverzoeken</string>
+  <string name="kinko_service_title">Kinko werkt op de achtergrond</string>
+  <string name="kinko_relays_connected">%1$d van %2$d relays verbonden</string>
+  <string name="kinko_kill_active">Noodstop aan: elk verzoek wordt geweigerd</string>
+  <string name="kinko_action_reconnect">Opnieuw verbinden</string>
+  <string name="kinko_action_kill_on">Noodstop aanzetten</string>
+  <string name="kinko_action_kill_off">Noodstop uitzetten</string>
+  <string name="kinko_action_stop">Dienst stoppen</string>
+  <string name="kinko_request_title">%1$s wil</string>
+  <string name="kinko_request_sign">ondertekenen: soort %1$d</string>
+  <string name="kinko_request_encrypt">een bericht versleutelen</string>
+  <string name="kinko_request_decrypt">een bericht ontsleutelen</string>
+  <string name="kinko_request_pay">%1$d sats betalen</string>
+  <string name="kinko_request_other">je sleutel gebruiken</string>
+  <string name="kinko_request_tap">Tik om goed te keuren of te weigeren</string>
+  <string name="kinko_connected_title">%1$s verbonden</string>
+  <string name="kinko_connected_text">NIP-46-verbinding via bunker</string>
+</resources>
