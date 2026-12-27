@@ -24,7 +24,7 @@ description: |
   - Tor through Orbot for the bunker relays; trusted relays for NIP-42 logins
   - Keys live only in native code, encrypted with a key from the Android Keystore. No servers, no tracking
   - Nine themes and your own accent color
-  - Nine languages: English, German, Spanish, French, Italian, Portuguese, Japanese, Chinese, Russian
+  - 21 languages: English, German, Spanish, French, Italian, Portuguese, Dutch, Swedish, Polish, Czech, Croatian, Russian, Ukrainian, Greek, Turkish, Indonesian, Vietnamese, Japanese, Korean, Chinese, Hindi
 
   Kinko is beta software. Write down your recovery words or keep a backup of your nsec.
 license: AGPL-3.0-only
